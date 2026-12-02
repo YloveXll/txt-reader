@@ -205,7 +205,7 @@ export function splitChapters(text, opts = {}) {
   // 5) 去空壳章
   const kept = [];
   for (const c of out) {
-    if (c.end - c.start < 20) {
+    if (c.end - c.start < 200) {   // 太短的视为目录残留（真书里有一行 93 字的目录串漏进来）
       if (kept.length) kept[kept.length - 1].end = Math.max(kept[kept.length - 1].end, c.end);
       continue;
     }
