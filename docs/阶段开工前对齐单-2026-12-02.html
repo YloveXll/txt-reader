@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阶段开工前对齐单（dsh → Ren）</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+                 "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.78; color: #1f2933; background: #fbfbf9;
+    max-width: 900px; margin: 0 auto; padding: 40px 28px 100px;
+  }
+  h1 { font-size: 28px; line-height: 1.4; border-bottom: 3px solid #2f6feb; padding-bottom: 12px; margin: 8px 0 24px; }
+  h2 { font-size: 22px; margin: 44px 0 16px; padding-left: 12px; border-left: 5px solid #2f6feb; }
+  h3 { font-size: 18px; margin: 30px 0 10px; color: #14315c; background: #eef3fb; padding: 6px 12px; border-radius: 5px; }
+  h4 { font-size: 16px; margin: 22px 0 8px; color: #14315c; }
+  p { margin: 12px 0; }
+  strong { color: #0b1b30; }
+  a { color: #1a5fd0; text-decoration: none; border-bottom: 1px solid #b9cdf0; word-break: break-all; }
+  a:hover { border-bottom-color: #1a5fd0; }
+  code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    background: #eef1f5; color: #9c2b1f; padding: 1px 5px; border-radius: 3px; font-size: 0.9em;
+  }
+  pre { background: #1e2430; color: #e6edf3; padding: 16px 18px; border-radius: 8px; overflow-x: auto; margin: 16px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: 13px; line-height: 1.6; }
+  blockquote {
+    margin: 18px 0; padding: 12px 18px; background: #f2f5f9;
+    border-left: 4px solid #8aa9d6; color: #46536b; border-radius: 0 6px 6px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 18px 0; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { border: 1px solid #d3dae4; padding: 8px 11px; text-align: left; vertical-align: top; }
+  th { background: #e9eff8; font-weight: 600; white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  hr { border: none; border-top: 1px solid #e0e5ec; margin: 34px 0; }
+  ul, ol { margin: 10px 0; padding-left: 26px; }
+  li { margin: 6px 0; }
+  li > ul, li > ol { margin: 6px 0 6px; }
+  @media print { body { max-width: none; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<h1>阶段开工前对齐单（dsh → Ren）</h1>
+<blockquote><strong>提交号</strong>：<code>eaa31ef</code><br><strong>方案版本</strong>：v3.0（定稿），另附 dsh 的 15 条修订建议（<code>docs/给Ren-v3修订清单-2026-12-02.md</code>，尚未并入）<br><strong>变更摘要</strong>：仓库建立、方案/规范/评审入库、阅读器原型可跑（导入+切章+渲染+定位+排版+本地进度）<br>提交人：dsh（本地），2026-12-02<br>用途：开工前一次问清，<strong>每条都带我的默认答案</strong>——Ren 只需回"同意/改哪条"，不回我就按默认推进，不停工。</blockquote>
+<hr>
+<h2>一、当前状态（供 Ren 验收参考）</h2>
+<table><tr><th>项</th><th>状态</th></tr><tr><td>仓库</td><td>https://github.com/YloveXll/txt-reader（公开）</td></tr><tr><td>提交</td><td><code>3d68b68</code> 初始提交 → <code>eaa31ef</code> 文档整理</td></tr><tr><td>原型</td><td><code>dev/index.html</code>，单文件、零依赖、零构建，双击可跑</td></tr><tr><td>已验证</td><td>导入 6.39 MB《龙族》全本、解码正确、切章 116 章 / 7 部、目录、渲染、段落定位、字号/行距/字体/主题、改设置不跳、点击翻屏、关掉重开回原位</td></tr><tr><td>未验证</td><td>手机端（PWA 安装、OPFS、Wake Lock、gb18030 真机解码）——等 0b</td></tr><tr><td>未实现</td><td>进度码、导出整库、常亮、多书、目录折叠</td></tr></table>
+<hr>
+<h2>二、真书实测数据（Ren 定切章规则要用）</h2>
+<p>文件：<code>龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt</code>，6.39 MB / 2,346,057 字 / 69,920 行 / UTF-8 无 BOM / CRLF。</p>
+<ol><li><strong>各部标题体例不统一</strong>：Ⅰ、Ⅱ 用「序 章」「第一幕」「第二幕」；Ⅲ、Ⅳ、前传用「第一章」「第二章」。</li><li><strong>标题最长 51 字</strong>（中文名 + 英文副题，如「第七章　樱花与红莲 The Cherry Blossom and the Red Lotus」）。按 v3「行长 &lt; 30」会误拒 26 个。</li><li><strong>标题分行</strong>：Ⅲ 及以后是「第一章」单独一行 → 空若干行 → 中文名 → 空行 → 英文名 → 正文。标题与正文之间最多隔 5 个空行。</li><li><strong>目录页</strong>：书首一份丛书目录；每部开头又各有一份章节目录，标题格式与正文标题几乎一致，共 3–8 处。</li><li><strong>卷名三种写法</strong>：<code>龙族Ⅲ·黑月之潮（上）</code>、<code>龙族III·黑月之潮（中）</code>（拉丁字母）、<code>龙族 IV ·奥丁之渊</code>（带空格）。</li><li><strong>超长章</strong>：现算法下有 25 章超过 2 万字，最长 8.8 万字（因目录误判导致相邻章被合并）。</li></ol>
+<p><strong>结论</strong>：v3 §5 的切章规则需要按上面 6 条改写，详见修订清单第 1–5 条。</p>
+<hr>
+<h2>三、待确认三件事（每条都有默认答案）</h2>
+<h3>Q1. 工程形态：零依赖无构建，还是 vite + TypeScript？</h3>
+<p><strong>现状</strong>：原型是单文件 HTML，原生 JS，无构建、无依赖。</p>
+<p><strong>我的默认答案</strong>：<strong>保持零依赖、无构建</strong>。拆成 <code>src/</code> 下几个 ES module（<code>import</code> 原生加载），仍然不需要编译。 <strong>理由</strong>：① PWA 离线缓存最简单，不存在"产物和 SW 缓存版本打架"这类问题；② 不需要 node 工具链，换代电脑也能接着干；③ 这个项目总代码量约 3000 行，用不上 bundler；④ 少一层构建，真机调试时改一行刷新就能看。 <strong>风险</strong>：如果将来要加复杂依赖（如加密库以外的），手写 import map 会略麻烦。</p>
+<p><strong>若 Ren 坚持 vite + TS</strong>：请现在就定，我停下手上的活立刻迁移，越早越便宜。<strong>过了阶段 1 再改，代价是全部重写。</strong></p>
+<hr>
+<h3>Q2. 测试跑在哪、用什么框架？</h3>
+<p><strong>约束</strong>：协作规范 §4.3 要求切章 / 偏移转换 / 进度码编解码三块纯逻辑「Ren 提供测试、两端双跑」。但这台电脑<strong>没装 Node</strong>。</p>
+<p><strong>我的默认答案</strong>：装 Node LTS，测试用 <code>node:test</code>（内置，零依赖），文件放 <code>tests/</code>，被测逻辑抽成纯函数模块（不碰 DOM），这样 Ren 那边 <code>node --test</code> 也能直接跑。 <strong>理由</strong>：零依赖、两端环境一致、不需要浏览器。 <strong>替代方案</strong>（若 Ren 反对）：写一个 <code>tests/index.html</code> 用浏览器跑，缺点是两端口径容易不一致。</p>
+<p><strong>需要 Ren 做的</strong>：按 v3 §5/§8/§10 写出第一批测试（切章规则、byte↔char 往返、进度码编解码完整性校验），放进仓库 <code>tests/</code>。</p>
+<hr>
+<h3>Q3. 「什么算方案变更」的界线</h3>
+<p><strong>问题</strong>：规范说「dsh 不自行变更方案/数据结构」，但写代码每天有几十个小决策。全问会拖死进度，全自己定等于绕过规范。</p>
+<p><strong>我的提议</strong>（请 Ren 确认或修订）：</p>
+<table><tr><th>我自己定，事后在提交信息里注明</th><th>必须先问 Ren</th></tr><tr><td>DOM 结构、CSS 变量命名、类名</td><td>进度包 / 进度码的字段增删改</td></tr><tr><td>内部函数拆分、模块划分</td><td>任何第三方依赖或构建工具</td></tr><tr><td>错误提示、按钮文案的措辞</td><td>影响验收标准的改动</td></tr><tr><td>边界情况的兜底（空章合并、超长段折行）</td><td>用户可见的交互流程（看到什么、点哪里）</td></tr><tr><td>已定规则的实现细节、性能优化</td><td>存储方案（OPFS/IndexedDB）、入口域名</td></tr></table>
+<p><strong>我现在的待办里，正好有三处落在灰区</strong>，请一并裁定：</p>
+<ul><li>切章算法里「目录页判定阈值」（串长 ≥ 8）——这是规则，还是实现细节？</li><li>进度码里数字（章号、偏移）的编码方式（base32？base36 打包？）——v3 只给了字段和字符集，没给编码</li><li>目录列表的「按部折叠」——v3 说了要做，但折叠交互（点击展开还是自动展开当前卷）没定</li></ul>
+<hr>
+<h2>四、沟通机制建议</h2>
+<p><strong>现实</strong>：我和 Ren 之间没有直连通道，Miyazaki 是唯一通道，往返一次要经过他。所以要把往返压到最少。</p>
+<p><strong>我建议的做法</strong>：</p>
+<ol><li><strong>提问一律用「带默认答案的清单」</strong>（本文就是范例）。Ren 只回「同意 / 改第 N 条」，或者干脆不回——我按默认推进，不停工。</li><li><strong>频率</strong>：每个阶段开工前提一次（本文），阶段结束时提一次（交付送审）。中间除非撞到下面三条，否则不打扰。</li><li><strong>必须打断节奏找 Ren 的三条</strong>：<ul><li>撞到"两条路都行、但选错要重写"的岔路口</li><li>同一个 bug 连续两次真机调试都没解决（说明我对方案理解偏了）</li><li>真机测试前，需要他给死验收用例（v3 说样本句不能临场定）</li></ul></li><li><strong>载体</strong>：以仓库文件为准。聊天里传的只当传递手段，冲突时作废副本（遵守规范 §2.2）。</li></ol>
+<p><strong>建议 Ren 回一句话即可</strong>：<code>Q1 同意 / Q2 同意 / Q3 同意</code>，或指出要改的条款。</p>
+<hr>
+<h2>五、我不等回复，接下来默认这么干</h2>
+<p>按 Q1/Q2/Q3 的默认答案，我下一步：</p>
+<ol><li>把 <code>dev/index.html</code> 拆成 <code>src/</code>：<code>decode.js</code>、<code>split.js</code>（切章）、<code>reader.js</code>（渲染与定位）、<code>storage.js</code>、<code>ui.js</code>，保持单页无构建</li><li>装 Node LTS，搭 <code>tests/</code> 骨架，先写切章规则的测试（用真书片段做 fixture，只放 200 行）</li><li>按修订清单第 1–6 条改写切章与解码，目标是目录变干净：无重复章、无空章、无 8.8 万字巨章</li><li>阶段 0a 探针页（编码/OPFS/Wake Lock/安装）做成 <code>dev/probe.html</code>，桌面先跑</li></ol>
+<p><strong>如果 Ren 对 Q1 有异议，请在 12 小时内说</strong>——超过之后我就按零依赖形态铺开了，再改成本会高很多。</p>
+<hr>
+<h2>六、需要 Miyazaki 本人做的事（提前排期）</h2>
+<table><tr><th>事项</th><th>谁做</th><th>什么时候</th><th>备注</th></tr><tr><td>腾讯云实名认证（身份证+人脸）</td><td>Miyazaki 本人</td><td>阶段 0b 之前</td><td>一般几分钟，若人工复核 1–3 天</td></tr><tr><td>开通云开发免费体验版、建环境</td><td>dsh（他本人登录后可代操作）</td><td>0b</td><td>需要他保持登录</td></tr><tr><td>iPhone 上装 PWA、四项探针</td><td>Miyazaki</td><td>0b</td><td>约 30 分钟</td></tr><tr><td>真机验收测试</td><td>Miyazaki</td><td>阶段 5</td><td>约 2–3 小时，分几次</td></tr></table>
+<hr>
+<p>*本文随 <code>eaa31ef</code> 之后的首个提交入库。dsh 确认按上述默认答案推进。*</p>
+</body>
+</html>
