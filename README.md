@@ -1,4 +1,4 @@
-﻿# TXT 阅读器（自用）
+# TXT 阅读器（自用）
 
 只给一个人用的 TXT 小说阅读器，Windows + iPhone 双端，阅读进度自动接续。
 形式为 PWA（一套代码双端跑，不进 App Store）。
@@ -36,3 +36,25 @@ docs/测试样本/  出问题片段的样本（只存片段，不存整本）
 - 封面/文本不入库：仓库存代码与文档，真实小说文件只在本地
 - 密钥、CloudBase 环境 ID 走环境变量或本地配置，不进仓库
 - 入口域名一经确定冻结，禁止更换（本地存储按 origin 隔离）
+
+## 怎么跑（模块版，ES module）
+
+ES module 不能用 file:// 打开（浏览器会拦跨源），需要本地起一个静态服务器：
+
+```
+node tools/serve.js 8099
+```
+
+然后浏览器打开 http://127.0.0.1:8099/ 。
+`dev/index.html` 是早期单文件原型，仍可双击打开，但用的是旧切章逻辑，仅供参考。
+
+## 目录
+
+- `app/index.html`  阅读器界面（模块版）
+- `src/split.js`    切章（含脏标题、目录页判据）
+- `src/reader.js`   按块渲染 + 字符锚定定位
+- `src/decode.js`   编码判定（整本严格 utf-8 → gb18030）
+- `src/store.js`    IndexedDB 存书与进度
+- `tools/serve.js`  本地静态服务器
+- `tools/diag-split.js`  全书切章诊断
+- `tests/`          node:test 用例（用 `node tests/split.test.js` 跑，不要用 `node --test`）
