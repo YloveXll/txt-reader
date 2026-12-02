@@ -73,6 +73,17 @@ export function normalizeTitle(raw) {
 }
 
 /**
+ * 卷名归一化（只用于 UI 分组，不进定位主键——v3.1 条5）。
+ * 真书里同一部有三种写法：`龙族Ⅲ·黑月之潮（上）`、`龙族III·黑月之潮（中）`、`龙族 IV ·奥丁之渊`，
+ * 书首「丛书目录」里还有一份带序号又带书名的。统一去掉「龙族」后的序号与所有空白。
+ */
+export function normalizeVolume(raw) {
+  let t = String(raw).replace(/[\u3000\s]+/g, '');
+  t = t.replace(/^龙族[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩIVXivx0-9一二三四五六七八九十]+/, '龙族');
+  return t;
+}
+
+/**
  * @param {string} text 已统一为 \n 换行的全文
  * @param {object} opts 见 DEFAULT_OPTS
  * @returns {{chapters: Array, diag: object}}
@@ -110,7 +121,10 @@ export function splitChapters(text, opts = {}) {
         if (lines[x].trim()) { hasBody = true; break; }
       }
       const num = headingNum(lines[cand[k]].trim());
-      const backToStart = num !== null && prevNum !== null && num <= prevNum;
+      // 只在「正数章号回退」时断串：目录是 1..N 递增，正文重新从 1 开始。
+      // 序章(0)/尾声(-1) 不参与这个判断——否则目录末尾的「尾声」会把串截断，
+      // 让它自己变成一个章（真书书首目录里就有这种情况）。
+      const backToStart = num !== null && prevNum !== null && num > 0 && prevNum > 0 && num <= prevNum;
       if (hasBody || backToStart) {
         if (run.length >= o.tocRunMin) run.forEach((v) => toc.add(v));
         run = [];
@@ -156,7 +170,7 @@ export function splitChapters(text, opts = {}) {
   }
   let vi = 0, curVol = '';
   for (const c of out) {
-    while (vi < volMarks.length && volMarks[vi].line < c.line) { curVol = volMarks[vi].name; vi++; }
+    while (vi < volMarks.length && volMarks[vi].line < c.line) { curVol = normalizeVolume(volMarks[vi].name); vi++; }
     c.vol = curVol;
   }
 
@@ -180,24 +194,15 @@ export function splitChapters(text, opts = {}) {
     chapters = hardSplit(text);
   }
 
-  // 7) 超长章 → 按段落边界切伪子章（v3 §5 / G4）
-  const withSub = [];
-  for (const c of chapters) {
-    const parts = subdivide(text, c, o.maxChapterLen);
-    for (const p of parts) withSub.push(p);
-  }
-
-  chapters = withSub.map((c, i) => {
-    const base = c.parentTitle || c.title;
-    return {
-      ...c,
-      idx: i,
-      // 条7：序章/楔子 = 0，尾声/后记 = -1，普通章 = 解析数字，取不到 = null
-      num: c.num !== undefined ? c.num : headingNum(base),
-      // 条8：伪子章的 norm 沿用母章，不参与对齐
-      norm: normalizeTitle(base)
-    };
-  });
+  // 7) Ren 裁定（A 方案）：章不再切碎进目录。
+  //    2 万字只作**渲染分段**的内部阈值，由 renderChunks() 负责，不进目录、不进对齐。
+  chapters = chapters.map((c, i) => ({
+    ...c,
+    idx: i,
+    // 条7：序章/楔子 = 0，尾声/后记 = -1，普通章 = 解析数字，取不到 = null
+    num: headingNum(c.title),
+    norm: normalizeTitle(c.title)
+  }));
 
   const lens = chapters.map((c) => c.end - c.start);
   const diag = {
@@ -205,45 +210,34 @@ export function splitChapters(text, opts = {}) {
     candidates: cand.length,
     tocLines: toc.size,
     chapters: chapters.length,
-    pseudoChapters: chapters.filter((c) => c.pseudo).length,
     volumes: new Set(chapters.map((c) => c.vol)).size,
     maxChapterLen: lens.length ? Math.max(...lens) : 0,
-    overCap: lens.filter((x) => x > o.maxChapterLen + 200).length
+    overCap: lens.filter((x) => x > o.maxChapterLen).length
   };
   return { chapters, diag };
 }
 
-/** 按段落边界切伪子章；不切断段落，不切断 UTF-16 代理对 */
-function subdivide(text, c, maxLen) {
-  const len = c.end - c.start;
-  if (len <= maxLen) return [c];
-
-  const pieces = [];
-  let s = c.start;
-  let part = 0;
-  while (s < c.end) {
-    let e = Math.min(c.end, s + maxLen);
-    if (e < c.end) {
+/**
+ * 渲染分段：把一章按段落边界切成若干块，供阅读器分批渲染。
+ * 块只用于渲染，**不进目录、不进对齐、不参与进度定位**。
+ * @returns {Array<{start:number,end:number}>} 首尾相接，不切断段落与代理对
+ */
+export function renderChunks(text, chapter, maxLen = DEFAULT_OPTS.maxChapterLen) {
+  const out = [];
+  let s = chapter.start;
+  while (s < chapter.end) {
+    let e = Math.min(chapter.end, s + maxLen);
+    if (e < chapter.end) {
       const nl = text.lastIndexOf('\n', e);
-      // +1：把换行本身留在前一片末尾，切点永远落在行首，且拼回来无损
-      if (nl > s + Math.floor(maxLen * 0.5)) e = nl + 1;
-      // 别把代理对切成两半
+      if (nl > s + Math.floor(maxLen * 0.5)) e = nl + 1; // 换行留在前一块尾部，切点落在行首
       const code = text.charCodeAt(e - 1);
-      if (code >= 0xd800 && code <= 0xdbff) e -= 1;
+      if (code >= 0xd800 && code <= 0xdbff) e -= 1;      // 别把代理对切成两半
     }
-    part++;
-    pieces.push(s);
+    out.push({ start: s, end: e });
     s = e;
   }
-  const total = pieces.length;
-  return pieces.map((start, i) => ({
-    title: c.title + '\u3000(' + (i + 1) + '/' + total + ')',
-    vol: c.vol,
-    start,
-    end: i + 1 < total ? pieces[i + 1] : c.end,
-    pseudo: true,
-    parentTitle: c.title
-  }));
+  if (!out.length) out.push({ start: chapter.start, end: chapter.start });
+  return out;
 }
 
 function hardSplit(text) {

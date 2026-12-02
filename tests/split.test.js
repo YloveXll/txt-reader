@@ -1,9 +1,9 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { splitChapters, normalizeTitle, headingNum } from '../src/split.js';
+import { splitChapters, normalizeTitle, headingNum, normalizeVolume, renderChunks } from '../src/split.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const slice = readFileSync(join(here, 'fixtures/lufei-slice.txt'), 'utf8');
@@ -51,34 +51,47 @@ test('目录判据是参数：调到 4 时更激进', () => {
   assert.ok(loose.diag.tocLines > strict.diag.tocLines, '阈值调小后应识别出更多目录行');
 });
 
-/* ---------- 超长章切分 ---------- */
+/* ---------- 渲染分段（Ren 裁定 A：章不切碎，2 万字只作渲染阈值） ---------- */
 
-test('超长章按段落边界切成伪子章，且不超上限太多', () => {
+test('超长章不再切碎进目录，目录里就是一个章', () => {
   const para = '这是一段很长的小说正文，用来把单章撑过上限。'.repeat(4) + '\n';
   const huge = '第一章　巨章\n\n' + para.repeat(800); // 约 20 万字
-  const { chapters, diag } = splitChapters(huge, { maxChapterLen: 20000 });
-  assert.ok(diag.pseudoChapters > 1, '应切成多个伪子章');
-  for (const c of chapters) {
-    assert.ok(c.end - c.start <= 20000 + 500, `伪子章超上限: ${c.title} len=${c.end - c.start}`);
-    assert.ok(c.pseudo, '应标记 pseudo');
-    assert.ok(c.title.includes('/'), `伪子章标题应带 (i/n): ${c.title}`);
-  }
-  // 伪子章必须首尾相接、无缝隙无重叠（标题行不算在 start 之前，这是设计如此）
-  for (let i = 0; i + 1 < chapters.length; i++) {
-    assert.equal(chapters[i].end, chapters[i + 1].start, `伪子章之间有空隙: ${chapters[i].title}`);
-  }
-  const first = chapters[0].start;
-  const last = chapters[chapters.length - 1].end;
-  assert.equal(huge.slice(first, last).length, chapters.reduce((a, c) => a + (c.end - c.start), 0));
+  const { chapters } = splitChapters(huge);
+  assert.equal(chapters.length, 1, '超长章不应被切成多个目录条目');
+  assert.ok(!chapters[0].title.includes('/'), '标题不应带 (1/n) 后缀');
 });
 
-test('伪子章不切断段落', () => {
-  const para = '段落内容。'.repeat(50) + '\n';
+test('renderChunks 按段落边界分段，且拼回无损', () => {
+  const para = '段落内容。'.repeat(60) + '\n';
   const huge = '第一章　巨章\n\n' + para.repeat(400);
-  const { chapters } = splitChapters(huge, { maxChapterLen: 20000 });
-  for (const c of chapters.slice(0, -1)) {
-    assert.equal(huge[c.end - 1], '\n', `切点应落在换行处: ${c.title}`);
+  const { chapters } = splitChapters(huge);
+  const chunks = renderChunks(huge, chapters[0], 20000);
+  assert.ok(chunks.length > 1, '应切成多段');
+  for (let i = 0; i + 1 < chunks.length; i++) {
+    assert.equal(chunks[i].end, chunks[i + 1].start, '分段之间必须首尾相接');
+    assert.equal(huge[chunks[i].end - 1], '\n', '切点应落在行首');
   }
+  const joined = chunks.map((c) => huge.slice(c.start, c.end)).join('');
+  assert.equal(joined, huge.slice(chapters[0].start, chapters[0].end), '分段拼回必须无损');
+});
+
+test('renderChunks 对短章返回单段', () => {
+  const text = '第一章　短\n\n很短的一段正文。';
+  const { chapters } = splitChapters(text);
+  const chunks = renderChunks(text, chapters[0], 20000);
+  assert.equal(chunks.length, 1);
+  assert.equal(chunks[0].start, chapters[0].start);
+  assert.equal(chunks[0].end, chapters[0].end);
+});
+
+/* ---------- 卷名归一化（只用于 UI 分组） ---------- */
+
+test('卷名归一化：同一部的三种写法合成一个', () => {
+  assert.equal(normalizeVolume('龙族Ⅲ·黑月之潮（上）'), '龙族·黑月之潮（上）');
+  assert.equal(normalizeVolume('龙族III·黑月之潮（上）'), '龙族·黑月之潮（上）');
+  assert.equal(normalizeVolume('龙族 IV ·奥丁之渊'), '龙族·奥丁之渊');
+  assert.equal(normalizeVolume('龙族·火之晨曦'), '龙族·火之晨曦');
+  assert.equal(normalizeVolume('龙族前传·哀悼之翼'), '龙族前传·哀悼之翼');
 });
 
 /* ---------- 兜底 ---------- */
