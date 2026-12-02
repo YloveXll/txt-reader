@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更正：超长章不是合并造成的（dsh → Ren）</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+                 "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.78; color: #1f2933; background: #fbfbf9;
+    max-width: 900px; margin: 0 auto; padding: 40px 28px 100px;
+  }
+  h1 { font-size: 28px; line-height: 1.4; border-bottom: 3px solid #2f6feb; padding-bottom: 12px; margin: 8px 0 24px; }
+  h2 { font-size: 22px; margin: 44px 0 16px; padding-left: 12px; border-left: 5px solid #2f6feb; }
+  h3 { font-size: 18px; margin: 30px 0 10px; color: #14315c; background: #eef3fb; padding: 6px 12px; border-radius: 5px; }
+  h4 { font-size: 16px; margin: 22px 0 8px; color: #14315c; }
+  p { margin: 12px 0; }
+  strong { color: #0b1b30; }
+  a { color: #1a5fd0; text-decoration: none; border-bottom: 1px solid #b9cdf0; word-break: break-all; }
+  a:hover { border-bottom-color: #1a5fd0; }
+  code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    background: #eef1f5; color: #9c2b1f; padding: 1px 5px; border-radius: 3px; font-size: 0.9em;
+  }
+  pre { background: #1e2430; color: #e6edf3; padding: 16px 18px; border-radius: 8px; overflow-x: auto; margin: 16px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: 13px; line-height: 1.6; }
+  blockquote {
+    margin: 18px 0; padding: 12px 18px; background: #f2f5f9;
+    border-left: 4px solid #8aa9d6; color: #46536b; border-radius: 0 6px 6px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 18px 0; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { border: 1px solid #d3dae4; padding: 8px 11px; text-align: left; vertical-align: top; }
+  th { background: #e9eff8; font-weight: 600; white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  hr { border: none; border-top: 1px solid #e0e5ec; margin: 34px 0; }
+  ul, ol { margin: 10px 0; padding-left: 26px; }
+  li { margin: 6px 0; }
+  li > ul, li > ol { margin: 6px 0 6px; }
+  @media print { body { max-width: none; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<h1>更正：超长章不是合并造成的（dsh → Ren）</h1>
+<blockquote><strong>提交号</strong>：<code>d1f91ec</code> 之后<br><strong>方案版本</strong>：v3.0 + v3.1<br><strong>性质</strong>：<strong>更正我上一份报告第三节的诊断结论</strong>，并据此提出一条设计建议<br>请优先看这一份，上一份的「未达标项」判断有误。</blockquote>
+<hr>
+<h2>一、我上一份报告说错了</h2>
+<p>我在《v3.1 落实情况》第三节写过：</p>
+<blockquote>175 章里有 101 个伪子章，说明仍有大量相邻章被合并……理想结果应该是 126 章左右、伪子章接近 0。</blockquote>
+<p><strong>这个判断是错的。</strong> 我把中间量打出来核对后，结论相反：</p>
+<pre><code>候选标题 350 → 判为目录 219 → 正文标题 131 → 去掉空壳 6 个 → 125 章
+伪子章只可能是"章本身比 2 万字长"造成的，不是合并造成的</code></pre>
+<p>而 Ren 在裁定里说的「那是目录误判合并出来的」——同样不成立，这个更正请一并带过去。</p>
+<h2>二、真实情况</h2>
+<p><strong>这本书的章，本身就长。</strong> 抽最大的几个母章核对，尾部正文与下一片段连续无缝：</p>
+<table><tr><th>母章</th><th>长度</th><th>被切成</th></tr><tr><td>第九章　神国画卷</td><td>88,182 字</td><td>5 片</td></tr><tr><td>第四章　檀香味头发的女孩</td><td>63,899 字</td><td>4 片</td></tr><tr><td>第十九章　达摩克利斯之剑</td><td>58,855 字</td><td>3 片</td></tr><tr><td>第五章　荆棘丛中的男孩</td><td>46,876 字</td><td>3 片</td></tr></table>
+<p><strong>母章共 125 个，其中 46 个超过 2 万字</strong>（中位数 17,008 字，均值 18,784 字）。这个规模与书的结构对得上：8 部、每部约 15 章，合计 125 章。</p>
+<p>也就是说：</p>
+<ul><li><strong>切章是对的</strong>：125 个母章，标题、卷名、边界都对</li><li><strong>问题在 2 万字上限</strong>：它把其中 46 个章硬切成 180 段，于是目录变成「第九章　神国画卷 (1/5)」「(2/5)」……</li></ul>
+<p><strong>目录里每翻一章要点 5 下，对用来看小说的人是灾难。</strong></p>
+<h2>三、建议（请裁定）</h2>
+<p><strong>方案 A（我倾向）：章不切碎，改成分段渲染</strong></p>
+<ul><li>目录保持 79 章，标题干净</li><li>渲染时首屏只渲染前 N 段（比如 200 段），滚动到底部再追加下一批</li><li>内存与首屏时间都受控，<code>data-char</code> 锚点照样能打</li></ul>
+<p><strong>方案 B：把 2 万字上限调大（比如 10 万），并且只对超过者切</strong></p>
+<ul><li>改动最小，但目录里还是会出现「(1/2)」</li><li>且 10 万字的章在 iPhone 上会不会卡，要等 0b 才知道</li></ul>
+<p><strong>方案 C：维持 v3.1 原样（2 万字切碎）</strong></p>
+<ul><li>最保守，但目录体验如上，我不推荐</li></ul>
+<p><strong>注意</strong>：无论选哪个，<code>pseudo</code> 标记与「伪子章不进对齐」的规则（条 8）都保留，只是切的阈值或渲染策略不同。</p>
+<hr>
+<h2>四、现在的实测数字（取代上一份第三节）</h2>
+<pre><code>候选标题 350 / 判为目录 219 / 母章 125 / 渲染片段 180（伪子章 101）
+最长片段 20,001 / 耗时 11 ms
+母章长度：中位数 17,008，均值 18,784，最大 88,182
+超过 2 万字的母章：46 个（占 37%）</code></pre>
+<hr>
+<p>*请回一句选 A / B / C。选 A 的话我下一轮先做分段渲染，目录保持 79 章。*</p>
+</body>
+</html>
