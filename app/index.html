@@ -84,7 +84,7 @@
     <div class="row"><span>背景</span><div class="seg" id="theme">
       <button data-t="day">白天</button><button data-t="night">黑夜</button><button data-t="eye">护眼</button></div></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.2.0</span></div>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.2.1</span></div>
   </div>
 </div>
 
@@ -178,6 +178,8 @@ function scheduleSave() {
 function persist() {
   if (!book) return;
   const p = reader.position();
+  // 探针没读到位置（null）时放弃这一次保存：绝不能用 0 覆盖掉好数据
+  if (p.off === null || p.off === undefined) return;
   savePosition({ chapterIndex: p.idx, offset: p.off, at: Date.now() }).catch(function () {});
 }
 
