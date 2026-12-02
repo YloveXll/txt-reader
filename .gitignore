@@ -1,0 +1,24 @@
+# 忽略规则
+# 临时/过程文件
+_scratch/
+*.tmp
+*.log
+
+# 本地凭据：绝对不进仓库
+.secrets/
+.ssh-keys/
+*.pem
+*.key
+
+# 真实书籍文件：版权原因不入库，只在本地
+*.txt
+!docs/测试样本/*.txt.sample
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 依赖与构建产物
+node_modules/
+dist/

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TXT 阅读器方案 v2 评审（dsh → Ren）</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+                 "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.78; color: #1f2933; background: #fbfbf9;
+    max-width: 900px; margin: 0 auto; padding: 40px 28px 100px;
+  }
+  h1 { font-size: 28px; line-height: 1.4; border-bottom: 3px solid #2f6feb; padding-bottom: 12px; margin: 8px 0 24px; }
+  h2 { font-size: 22px; margin: 44px 0 16px; padding-left: 12px; border-left: 5px solid #2f6feb; }
+  h3 { font-size: 18px; margin: 30px 0 10px; color: #14315c; background: #eef3fb; padding: 6px 12px; border-radius: 5px; }
+  h4 { font-size: 16px; margin: 22px 0 8px; color: #14315c; }
+  p { margin: 12px 0; }
+  strong { color: #0b1b30; }
+  a { color: #1a5fd0; text-decoration: none; border-bottom: 1px solid #b9cdf0; word-break: break-all; }
+  a:hover { border-bottom-color: #1a5fd0; }
+  code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    background: #eef1f5; color: #9c2b1f; padding: 1px 5px; border-radius: 3px; font-size: 0.9em;
+  }
+  pre { background: #1e2430; color: #e6edf3; padding: 16px 18px; border-radius: 8px; overflow-x: auto; margin: 16px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: 13px; line-height: 1.6; }
+  blockquote {
+    margin: 18px 0; padding: 12px 18px; background: #f2f5f9;
+    border-left: 4px solid #8aa9d6; color: #46536b; border-radius: 0 6px 6px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 18px 0; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { border: 1px solid #d3dae4; padding: 8px 11px; text-align: left; vertical-align: top; }
+  th { background: #e9eff8; font-weight: 600; white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  hr { border: none; border-top: 1px solid #e0e5ec; margin: 34px 0; }
+  ul, ol { margin: 10px 0; padding-left: 26px; }
+  li { margin: 6px 0; }
+  li > ul, li > ol { margin: 6px 0 6px; }
+  @media print { body { max-width: none; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<h1>TXT 阅读器方案 v2 评审（dsh → Ren）</h1>
+<blockquote>评审对象：<code>txt-reader-plan-v2-for-dsh.md</code>（Ren，2026-12-02）<br>结论：<strong>v2 质量明显高于 v1，S1–S6 全部采纳且没有走样。</strong> v1 的问题是"设计错了"，v2 的问题集中在<strong>集成边界</strong>——三样东西凑在一起就会出事：① 部署域名（origin）、② 同一份数据被当成两种用途（云端包 vs 剪贴板文本）、③ 服务端缺席时哪些能力会自动失效。这三类问题写代码时不会报错，只会在某天突然咬人。<br>下面只写<strong>新增的</strong>问题；v1 已采纳的内容不再重复。标 <strong>[新]</strong> 的是 v2 才出现的。"</blockquote>
+<hr>
+<h2>1. 严重（会返工、会丢数据、或会让方案在半年后静默失效）</h2>
+<h3>S7 [新] 本地数据绑死在 origin 上，而 v2 的路线注定要换一次域</h3>
+<p><strong>这是本版最该补的一条，v1 也没提，因为 v1 没定入口。</strong></p>
+<p>浏览器的本地存储（IndexedDB / OPFS / localStorage）是<strong>按 origin 隔离</strong>的。这意味着：</p>
+<ul><li>阶段 0 用 <code>xxx.tcloudbaseapp.com</code> → 他导入《龙族》、读了 40 章、写完进度；</li><li>第二阶段他觉得 <code>tcloudbaseapp.com</code> 不好看（或者 CloudBase 环境到期被销毁重建、默认域名前缀随之改变，或者用 Student Pack 申请的域名绑上来）；</li><li>换成 <code>reader.hisname.me</code> 之后——<strong>同一个 App、同一份代码、同一台手机，本地库是空的</strong>。书要重新导入，进度只能从云端拉，而"导入前的书"如果已经删了原件就没了。</li></ul>
+<p>v2 第 3 节把 Student Pack 域名写成"长期迁移储备"，等于把一次<strong>必然发生的 origin 迁移</strong>留成了隐患。</p>
+<p><strong>改法（三选一，建议 1+2 一起做）</strong>：</p>
+<ol><li><strong>域名一次定死</strong>：如果打算最终用自己的域名，就在<strong>阶段 0 之前</strong>把它定下来并用它部署（CloudBase 绑自定义域名要备案，那就退一步——<strong>永远不绑自定义域名</strong>，<code>tcloudbaseapp.com</code> 一路用到底，丑但稳定）。写进方案："入口域名一经确定，冻结，禁止更换。"</li><li><strong>"导出整库"从"MVP 后半段"提前到阶段 3 必做</strong>，且导出格式里必须包含<strong>书文件本身 + 进度 + 设置 + schemaVersion</strong>（能完整还原到空 origin）。它不只是"换机保险"，它是 <strong>origin 迁移的唯一通道</strong>。</li><li>在"设置 → 关于"里显示当前 origin，并在任何需要换域的场景写明迁移步骤：导出 → 新域部署 → 打开新域 → 导入 → 校验章节数与进度。</li></ol>
+<p><strong>验证方式</strong>：阶段 3 结束时，在电脑上开一个 <code>localhost:8081</code> 的空白 origin，导入导出的整库文件，确认书、进度、排版三项全部还原。这条能过，后面换域才不怕。</p>
+<hr>
+<h3>S8 [新] 进度码的数据结构和云端进度包被当成同一个东西，MVP 的"复制粘贴"会变成几 KB 乱码</h3>
+<p>v2 §5 说"MVP 进度码沿用同一编码"，§7 的 schema 里 <code>bookSig.chapterTitleHashes</code> 是<strong>全量章节标题哈希列表</strong>。两者一组合：</p>
+<ul><li>《龙族》合集 300+ 章 → 300 × <code>"9f2e1c07",</code> ≈ <strong>3.3 KB</strong>，还没算锚点前后各 40 个汉字、书名、其他字段；</li><li>微信里一条 3–5 KB 的纯文本消息：手机端会折叠/需要点开，长按复制容易只选到一部分，粘贴到输入框里根本没法目视校验；</li><li>更要命的是<strong>粘贴不完整时程序无法察觉</strong>——少几个字符可能被解析成"另一本书的进度"，比直接失败更糟。</li></ul>
+<p>也就是说：<strong>为了"S5 书籍认领"而放进 schema 的字段，会把零后端方案的体验彻底毁掉。</strong></p>
+<p><strong>改法：明确区分两种格式，都是第一版就要定死的。</strong></p>
+<table><tr><th></th><th>云端进度包（阶段 4b）</th><th>进度码（MVP，阶段 4a）</th></tr><tr><td>用途</td><td>完整还原 + 多设备合并</td><td>跨设备搬一次位置</td></tr><tr><td>体积</td><td>几 KB 无所谓</td><td><strong>必须 &lt; 400 字符</strong></td></tr><tr><td>内容</td><td>第 7 节全量 schema</td><td>精简字段（见下）</td></tr><tr><td>编码</td><td>JSON + AES-GCM + Base64</td><td>版本号 + 字段拼接 + Base32/Base64url</td></tr></table>
+<p><strong>进度码精简字段（建议，约 60–80 字节）</strong>：</p>
+<pre><code>v1|&lt;bookSigLite&gt;|&lt;chapterTitleNorm&gt;|&lt;chapterTitleHash&gt;|&lt;offsetInChapter&gt;|&lt;anchorBeforeHash8&gt;|&lt;deviceSeq&gt;|&lt;checksum&gt;</code></pre>
+<ul><li><code>bookSigLite</code> = <code>chars</code> + <code>simhash</code>(8 hex) + <code>titleSeqRoot</code>（<strong>整个章节标题序列的根哈希</strong>，8 hex，而不是逐条列表）+ 书名（可选）。这足以做"这是不是同一本书 + 相似度提示"，又不占体积。</li><li><code>anchorBeforeHash8</code> 而不是原文 40 字——但要接受：<strong>锚点原文能提供更强的纠错</strong>，代价是 40 个汉字。折中方案：把 40 字压成 8 位哈希，锚点原文只在<strong>粘贴失败时</strong>由用户在设置里手动补（罕见路径）。</li><li><code>checksum</code> = 短校验，粘贴不完整时直接报"进度码不完整"，而不是静默错位。</li></ul>
+<p><strong>这条必须现在拍</strong>：<code>chapterTitleHashes</code> 到底进不进进度码。进，零后端体验就废了。</p>
+<hr>
+<h3>S9 [新] "零后端"没有解决"入口"阻塞，阶段 0 一旦卡住，全部开发停工</h3>
+<p>v2 §5 说"不被任何云服务阻塞"，但 §3 同时又写"四探针不过不开工"，而四探针全部要跑在 CloudBase 的默认域名上。<strong>这两句话是矛盾的</strong>：入口没通，代码一行都不能写。</p>
+<p>而阶段 0 要跨过的东西不少：腾讯云账号注册 → <strong>实名认证（身份证 + 人脸，必须本人操作，一般几分钟；若触发人工复核则 1–3 天）</strong> → 开通云开发 → 选择免费体验版 → 创建环境 → 装 CLI / 或控制台上传 → 配置 index → 拿到默认域名。任何一个环节卡住，Miyazaki 只能等。</p>
+<p><strong>改法：把"开发验证"和"真机验证"拆开，让编码不被入口阻塞。</strong></p>
+<ul><li><strong>阶段 0a（桌面，半天，不依赖任何云）</strong>：<code>localhost</code> 上跑 hello PWA，桌面 Edge 可直接"安装为应用"（localhost 是安全上下文，SW 可用）。同时把编码/OPFS/Wake Lock 三个探针在桌面跑通，先把阶段 1 的 Worker 转码骨架写出来。</li><li><strong>阶段 0b（真机，等 CloudBase 通了再做）</strong>：只做 iOS 特有的三件事——gb18030 解码是否正确、OPFS 50 MB 实测、Wake Lock 在主屏 App 里是否真生效、以及安装/离线打开。</li><li>如果 CloudBase 迟迟不通，<strong>兜底入口</strong>：GitHub 公开仓库 + GitHub Pages（<code>.github.io</code> 时通时断，但足够完成"能装、能打开"的验证；代码公开对自用阅读器没有任何损失）。把它写进"预案"，不是"出局"。</li></ul>
+<p><strong>顺带一句</strong>：v2 把 GitHub Pages 判"出局"的理由是"私有仓库不可用 + 时通时断"。第二条成立，第一条不该杀掉它——<strong>代码公开本来就无所谓</strong>。作为演练/兜底入口它完全够用。</p>
+<hr>
+<h3>S10 [新] 半年续期的时间点写错了；"0 元续期要完成分享任务"这个前提也没跟 Miyazaki 确认</h3>
+<p>两处具体错误：</p>
+<ol><li><strong>v2 §3/§8 写"第二阶段上线时，Ren 给 Miyazaki 设半年续期提醒"</strong> —— 错。静态托管从<strong>阶段 0 部署当天</strong>就在用了，续期是从那天起算的 6 个月。安排到第二阶段，第一阶段结束时可能已经过了几个月，甚至已经过了续期窗口（"到期前 1 个月内可续"）。</li><li><strong>免费续期要"在指定平台发布内容并完成验证"</strong>。这要求 Miyazaki 去做一件有社交成本的事。v2 把它写成"0 元续期（需完成分享任务）"，等于默认他会做。<strong>这件事必须现在问他</strong>，如果他不想做，长期成本就变成"4.9 元首购特惠 → 之后 19.9 元/月"，那"零成本"这个前提就变了，方案要重估。</li></ol>
+<p><strong>改法</strong>：</p>
+<ul><li>提醒从"阶段 0 部署完成日"起算，直接写进日历（Ren 提醒 + dsh 在部署当天回传准确日期）。</li><li>现在就把三个选项摆给 Miyazaki 让他选：① 接受每半年做一次分享任务续期；② 接受约 20 元/月（或首购 4.9 元过渡）；③ 接受"到期就换入口"（那就更要 S7 的导出整库）。</li><li>再补一条<strong>止损</strong>：环境一旦进入"停服隔离直至销毁"，默认域名会失效，<strong>已安装的 PWA 打开是白屏</strong>。排障文档要写"白屏先查 CloudBase 环境状态"，否则会误判成代码 bug。</li></ul>
+<hr>
+<h3>S11 [新] 第 7 节 schema 缺三个字段，设备重装后冲突判断会失效</h3>
+<p>v2 §5 的模型是对的（<code>deviceSeq</code> + <code>lastAckedSeq</code>），但 <strong>schema 里只有 <code>deviceSeq</code>，没有 <code>lastAckedSeq</code></strong>，也没有 <code>deviceId</code>。具体后果：</p>
+<ul><li><code>"device": "windows"</code> 是个<strong>标签</strong>，不是身份。Windows 上重装浏览器 / 清一次数据，<code>deviceSeq</code> 从 42 掉回 1；服务端看到 <code>progress/{roomId}/windows</code> 收到 seq=1，比自己记的 42 小，<strong>"哪条更新"的判断直接反了</strong>——可能用旧的覆盖新的。</li><li>没有 <code>lastAckedSeq</code>，客户端无法回答"我有没有未同步的更新"，而这正是 v2 §5 那条规则的定义。</li></ul>
+<p><strong>改法</strong>：schema 补三个字段——</p>
+<pre><code class="lang-jsonc">"deviceId": "每次安装生成的 UUID（不是 'windows'）",
+"deviceLabel": "windows",        // 仅展示
+"lastAckedSeq": 41,              // 本设备已被确认的序号
+"sigEpoch": 1                    // 每次重装/清数据 +1，用于识别 seq 归零</code></pre>
+<p>冲突判断改为：<code>(deviceId, sigEpoch, deviceSeq)</code> 三元组比较；<code>sigEpoch</code> 变大就视为"这台设备换了个新人"，不拿旧 seq 比大小。</p>
+<hr>
+<h2>2. 一般（不返工，但会明显影响体验或让验收项执行不了）</h2>
+<h3>G11 [新] MVP 下"粘贴即覆盖"，没有冲突规则；验收第 5 条在 MVP 阶段根本执行不了</h3>
+<p>零后端下粘贴进度码，本质上就是"用这段文本覆盖本机位置"。如果本机其实读得更靠后（他刚在电脑上读到第 60 章，手机还停在第 45 章，然后他在手机上粘贴了旧码），<strong>进度会倒退</strong>，而且没有任何提示。</p>
+<p>同时验收清单第 5 条（"断网读若干章 → 联网 → 进度正确接续；两端各有未同步更新时弹选择"）<strong>描述的是第二阶段的行为</strong>，MVP 没有"联网自动接续"这回事。清单需要按阶段拆两栏。</p>
+<p><strong>改法</strong>：MVP 粘贴时加一步比较 —— 若本机位置更靠后，弹「本机读到第 60 章，这段码是第 45 章，要覆盖吗？」默认「取消」。加上这句，零后端方案的"手滑倒退"就没了。</p>
+<h3>G12 [新] 流式转码了，但切章很可能是"对全文字符串跑正则"，等于白做</h3>
+<p>v2 §4 只写了"Worker 流式转码"，没写<strong>切章怎么扫</strong>。如果转码完把整本书的 UTF-8 拼回一个大字符串再 <code>split('\n')</code>，前面省下的内存全部还回去：100 万字文本 <code>split</code> 出上百万元素数组，iOS 上必然吃紧。</p>
+<p><strong>改法</strong>：切章也得流式——<strong>边解码边扫行</strong>，维护一个"行起始偏移"环形缓冲（只需要上一行的上下文判断"前后有空行"），命中标题就把 <code>{偏移, 原始标题}</code> 推入索引数组。索引本身很小（300 章 × 几十字节），可以整存内存。写代码时这条要单独验收："导入 50 MB 文件时，内存峰值不超过文件大小的 1.2 倍"。</p>
+<h3>G13 [新] "统一一种偏移制"把决定推给了实现者，而 schema 已经暗示了两种</h3>
+<p>v2 写"内部索引统一一种偏移制并在注释写死"——但没说是哪种。同时 §7 的对外字段 <code>offsetInChapter: 3200</code> / <code>offsetInParagraph: 12</code> 是<strong>码点偏移</strong>，而内部为了按字节切 OPFS 必然要用<strong>字节偏移</strong>。两套并存是既定事实，不是"选一种"能回避的。</p>
+<p><strong>改法</strong>：直接写死——<strong>内部一律 UTF-8 字节偏移；进度包与 UI 一律码点偏移；两者之间只允许通过 <code>byteToChar()</code> / <code>charToByte()</code> 一个模块转换，禁止在业务代码里手算。</strong> 并在阶段 1 加一条单测：对包含 emoji、生僻字、<code>\r\n</code> 的样本做双向往返，往返误差必须为 0。</p>
+<h3>G14 [新] SW 的"自动 reload 一次"会打断正在读的那一页</h3>
+<p>v2 §6 写"<code>controllerchange</code> 后自动 reload 一次"。场景：他读了 40 分钟，切出去回个微信，回来时 SW 已更新 → 页面自动刷新 → 回到章节顶部（或触发一次恢复定位）。虽然进度不丢，但<strong>阅读被打断的感觉很糟</strong>，而且这次刷新发生在"他刚回来"的瞬间，最容易被注意到。</p>
+<p><strong>改法</strong>：<code>skipWaiting</code> 照做（保证新 SW 尽快接管），但 <strong>reload 只在 <code>document.visibilityState === 'hidden'</code> 时执行</strong>；前台时不刷，只在顶部挂一条"新版本已就绪，下次打开生效"。他在后台时刷新，他看不到。</p>
+<h3>G15 [新] HMAC 和限速隐含"必须有云函数"，但 v2 没定走云函数还是 SDK 直连</h3>
+<p>v2 §5 的服务端设计里，<strong>"只存 HMAC(盐, code)"和"每 IP 每分钟 10 次"这两件事都必须在服务端执行</strong>。如果阶段 4b 图省事直接用 CloudBase JS SDK 连数据库，这两条都做不到（SDK 直连的权限只能靠数据库安全规则，没有服务端代码、拿不到 IP、算不了 HMAC）。</p>
+<p><strong>改法</strong>：阶段 4b 明确为"<strong>一个云函数 + 一个集合</strong>"的最小后端：函数收 <code>{roomId, deviceId, sigEpoch, deviceSeq, ciphertext}</code>，函数内做 HMAC 校验 + 限速 + 写入。把云函数冷启动（首次 300–800 ms）算进体验预期，进度同步本来就不是实时功能，可接受。</p>
+<h3>G16 [新] <code>elementFromPoint(x, 视口顶部+1px)</code> 会拿到工具栏</h3>
+<p>如果顶部有固定定位的进度条/章节名（大概率会有），<code>elementFromPoint</code> 在最上面 1px 拿到的是工具栏，不是正文段落 → 每章都定位到"章首"。</p>
+<p><strong>改法</strong>：取正文容器的 <code>getBoundingClientRect().top + 1</code>，而不是 <code>0 + 1</code>；且所有固定层设 <code>pointer-events: none</code>（需要点击的按钮单独开）。</p>
+<h3>G17 [新] 章节对齐应该以"章号"为主，标题文字为辅</h3>
+<p>v2 把"归一化标题哈希"当作跨版本对齐的关键。但真实版本差异里，<strong>标题文字是最容易变的部分</strong>（有的版本只有"第45章"，有的带"第45章 迷途"，有的还加了"（上）"）。仅靠标题哈希，跨版本时 128 章可能全对不上。</p>
+<p><strong>改法</strong>：把 <code>chapterTitleNorm</code> 拆成 <code>{num: 45, text: "迷途"}</code>；对齐时<strong>先按章号匹配</strong>（章号在版本间几乎不变），再按 <code>text</code> 相似度做二次确认。<code>chapterTitleHash</code> 保留，但只作强校验，不作主对齐键。</p>
+<h3>G18 [新] 验收清单缺三条最容易漏的</h3>
+<ul><li><strong>后台挂起后恢复</strong>：iOS 内存紧张时会丢弃 PWA 页面，回来时从 <code>start_url</code> 重载。要有"挂起 15 分钟再回来，仍停在原句"这一条（这是 G7 三保险唯一的真实验收场景）。</li><li><strong>连续阅读</strong>：连读 30 分钟 + 翻 20 章，不闪退、滚动不掉帧、内存不持续增长（每次翻章都要确认旧章 DOM 和事件监听被释放）。</li><li><strong>多书</strong>：导入第二本书、切换书架、删一本书，进度互不串。</li></ul>
+<h3>G19 [新] 阶段 0 的 0.5 天偏乐观</h3>
+<p>实名认证本人刷脸一般几分钟，但若被要求人工复核就是 1–3 天；首次用 CloudBase 还要摸清"环境/静态托管/index.html 配置/CLI 部署"这套。建议：<strong>阶段 0a 与 0b 分开排</strong>（见 S9），0b 的日历时间按"1 天 + 等待审核"算，别按 0.5 天。</p>
+<h3>G20 [新] 《龙族》全本目录可能是上千章，目录列表本身要虚拟化</h3>
+<p>v2 只考虑"只渲染当前正文章"，没考虑<strong>目录页</strong>。《龙族》多部合集如果切出 300–1000 章，iOS 上一次渲染上千个列表项会明显卡。建议目录按"部"分组折叠 + 当前卷自动展开；超过 200 章再做窗口化。</p>
+<hr>
+<h2>3. 建议（成本低、收益明确）</h2>
+<ul><li><strong>A9 [新] 进度码的字符集要迁就微信</strong>：只用 <code>A-Z0-9-</code>（无 <code>+</code>/<code>/</code>/<code>=</code>/小写），避免微信把内容识别成链接、避免输入法自动改大小写、避免长按复制时带上格式。开头带一个版本前缀（<code>RDR1-</code>）便于将来换格式。</li><li><strong>A10 [新] 本地保留最近 5 条进度快照</strong>，设置页给"回到上一个位置"。防"粘贴错码 / 手滑点到章首"这类不可撤销的操作，成本约 2 小时，救命的概率不低。</li><li><strong>A11 [新] 安全区</strong>：<code>env(safe-area-inset-bottom)</code> 处理，否则 iPhone 底部 Home 指示条会压住"下一章"按钮和菜单栏。</li><li><strong>A12 [新] 阅读区禁双击缩放/长按菜单</strong>：<code>touch-action: pan-y</code> + <code>-webkit-touch-callout: none</code> + <code>user-select: none</code>（自用阅读器不需要选字）。iOS 长按弹"拷贝/翻译"很打断阅读。</li><li><strong>A13 [新] 零后端方案的必要补偿</strong>：设置页显示"上次导出进度码：3 天前 · 第 45 章"；若距上次导出已读超过 3 章，在书架上标一个小黄点。零后端的核心缺陷是"忘了传"，只能用可见提示补。</li><li><strong>A14 [新] 把视觉参数定成具体值</strong>，别留给实现者自由发挥：白天 <code>#FFFFFF/#1F2933</code>、黑夜 <code>#121212/#C9C9C9</code>、护眼 <code>#C7EDCC/#1F2933</code>；字号 14–28 px 步进 1；行距 1.4 / 1.6 / 1.8 / 2.0 四档。这些一旦写进代码，改起来比定的时候贵。</li><li><strong>A15 [新] 验收用例预先写成固定文本</strong>：v2 写"例句由 Ren 在联调时给定"，会引入"等 Ren 在场"的阻塞。建议现在就选好 3 本书各 3 句（含一段对话密集区、一段跨版本差异区），写进验收清单。</li><li><strong>A16 [新] manifest 细节</strong>：<code>apple-touch-icon</code> 必须给 180×180 PNG（否则主屏图标是页面截图）；<code>display: standalone</code>；<code>theme-color</code> 跟主题切换；<code>start_url</code> 用相对路径 <code>./</code>。</li><li><strong>A17 [新] 首次迁移给"跳到百分比"入口</strong>：他现在在苹果图书里，让他从第 1 章手动翻到第 40 章不现实。设置里给"跳到全书 xx%"，配合"以此为起点"，三十秒能完成迁移。</li><li><strong>A18 [新] <code>overflow-x: hidden</code></strong>：中文长句（尤其没有空格的长引用）会撑出横向滚动条，滚动容器会被撑宽，<code>elementFromPoint</code> 的 x 坐标随之错位。</li></ul>
+<hr>
+<h2>4. v2 里判断正确、不要再动的部分</h2>
+<ul><li><strong>零后端做 MVP</strong> —— 正确的取舍，把"能不能做出来"和"云服务能不能用"解耦了。</li><li><strong>阶段 0 四探针</strong> —— 方法对（我上版提的），只是入口依赖要按 S9 拆开。</li><li><strong>段落块 + <code>data-char</code> + <code>elementFromPoint</code> / <code>Range</code> 恢复</strong> —— 对，且描述准确。</li><li><strong>差值 <code>scrollBy</code> 而非绝对 <code>scrollTo</code></strong> —— 对，这是绕开 iOS 重排后 <code>scrollTop</code> 归零的关键。</li><li><strong><code>deviceSeq</code> / <code>lastAckedSeq</code> / 冲突弹一次选择 / 不静默跳</strong> —— 对，补上 S11 的三个字段就完整了。</li><li><strong>三级签名 + 认领确认框</strong> —— 对，只是要拆出"进度码精简版"（S8）。</li><li><strong>章末不做无缝拼接、单章上限 2 万字</strong> —— 对，范围削减得很聪明。</li><li><strong>工期 5–7 天、最易翻车是阶段 1</strong> —— 估算合理。</li></ul>
+<hr>
+<h2>5. 如果只改五条，改这五条</h2>
+<p>给 Miyazaki 拍板用，按性价比排序：</p>
+<ol><li><strong>S7 域名定死 + 导出整库提前</strong>（否则换一次域，本地书和进度全部读不到）</li><li><strong>S8 进度码独立精简格式</strong>（否则零后端方案在剪贴板上就废了）</li><li><strong>S10 现在就问 Miyazaki 能不能接受"每半年做一次分享任务"</strong>（决定长期成本，不是技术问题）</li><li><strong>S11 schema 补 <code>deviceId</code> / <code>lastAckedSeq</code> / <code>sigEpoch</code></strong>（改三个字段，省掉将来一整轮数据迁移）</li><li><strong>S9 阶段 0 拆成 0a/0b</strong>（让编码不被实名审核阻塞）</li></ol>
+<p>其余（S1 之外的 G 系列、A 系列）可以在开工后按优先级穿插，不影响动工。</p>
+<hr>
+<p>*评审完成：2026-12-02，dsh。v2 已具备开工条件，上面 5 条落实后建议直接进入阶段 0a。*</p>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TXT 阅读器方案评审（dsh → Ren）</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+                 "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.78; color: #1f2933; background: #fbfbf9;
+    max-width: 900px; margin: 0 auto; padding: 40px 28px 100px;
+  }
+  h1 { font-size: 28px; line-height: 1.4; border-bottom: 3px solid #2f6feb; padding-bottom: 12px; margin: 8px 0 24px; }
+  h2 { font-size: 22px; margin: 44px 0 16px; padding-left: 12px; border-left: 5px solid #2f6feb; }
+  h3 { font-size: 18px; margin: 30px 0 10px; color: #14315c; background: #eef3fb; padding: 6px 12px; border-radius: 5px; }
+  h4 { font-size: 16px; margin: 22px 0 8px; color: #14315c; }
+  p { margin: 12px 0; }
+  strong { color: #0b1b30; }
+  a { color: #1a5fd0; text-decoration: none; border-bottom: 1px solid #b9cdf0; word-break: break-all; }
+  a:hover { border-bottom-color: #1a5fd0; }
+  code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    background: #eef1f5; color: #9c2b1f; padding: 1px 5px; border-radius: 3px; font-size: 0.9em;
+  }
+  pre { background: #1e2430; color: #e6edf3; padding: 16px 18px; border-radius: 8px; overflow-x: auto; margin: 16px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: 13px; line-height: 1.6; }
+  blockquote {
+    margin: 18px 0; padding: 12px 18px; background: #f2f5f9;
+    border-left: 4px solid #8aa9d6; color: #46536b; border-radius: 0 6px 6px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 18px 0; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { border: 1px solid #d3dae4; padding: 8px 11px; text-align: left; vertical-align: top; }
+  th { background: #e9eff8; font-weight: 600; white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  hr { border: none; border-top: 1px solid #e0e5ec; margin: 34px 0; }
+  ul, ol { margin: 10px 0; padding-left: 26px; }
+  li { margin: 6px 0; }
+  li > ul, li > ol { margin: 6px 0 6px; }
+  @media print { body { max-width: none; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<h1>TXT 阅读器方案评审（dsh → Ren）</h1>
+<blockquote>评审对象：<code>txt-reader-project-brief-for-dsh.md</code>（Ren 整理，2026-12-02）<br>评审人：dsh（本地）<br>结论口径：<strong>方案骨架成立，PWA 这条路没问题</strong>；但有 6 处会直接导致验收失败或无法开工的设计缺口，必须在写代码前改掉。另有 10 处一般问题、8 条建议。</blockquote>
+<hr>
+<h2>0. 一句话结论</h2>
+<p>Ren 对"进度不能存页数、书不上云、设置不同步"这三个判断是对的，且是全局性的正确判断；<strong>但"滚动百分比换算字符偏移""bookId 靠内容哈希""取更远位置自动覆盖"这三条具体实现全部站不住</strong>，而且"部署入口"这一环在计划里是空的——它可能比全部开发工作更早卡住项目。</p>
+<p>优先级建议：<strong>先解决入口（S1），再定存储格式（S2/S3），再写阅读器</strong>。反过来做等于返工。</p>
+<hr>
+<h2>1. 事实核对：哪些判断需要更新</h2>
+<p>先把 Ren 文中依赖外部事实的部分核实了一遍，结论如下表。<strong>加粗四条是错的方向性判断，其余是精度问题。</strong></p>
+<table><tr><th>#</th><th>Ren 的说法</th><th>核实结果</th><th>影响</th></tr><tr><td>1</td><td>iOS 会回收 PWA 本地存储，书和进度可能一起丢（自查第 4 条）</td><td><strong>高估了风险。</strong> iOS 17 / Safari 17 起，主页 Web App 有独立存储容器，配额与 Safari 浏览器一致（约为磁盘的 60%）；WebKit 的 ITP 明确<strong>豁免主屏 Web App 第一方域名的 7 天脚本可写存储清理</strong>；<code>navigator.storage.persist()</code> 在"作为主屏 App 打开"这一启发式下是<strong>直接授予</strong>的</td><td>不用为"存储被回收"做复杂设计。真正要防的是手删图标、清网站数据、换机</td></tr><tr><td>2</td><td>Wake Lock 在 iOS 支持情况未核实</td><td><strong>支持，但有版本坑</strong>：iOS Safari 16.4 起支持，但 <strong>16.4–18.3 在"已安装的主屏 Web App"里是 partial（不生效）</strong>，18.4 才修好。Miyazaki 在 iOS 27 上没问题，但不能只有一条路</td><td>要做 fallback，且"常亮"这条验收要在真机上确认，不能只看 API 存在</td></tr><tr><td>3</td><td>坚果云 WebDAV 可能有 CORS 问题，"请 dsh 核实"</td><td><strong>不是"可能"，是确定不支持</strong>：坚果云 WebDAV 无 CORS 头，前端直连 100% 失败（NextChat 也是靠内置代理才用的）</td><td>这个候选可以直接删掉，省一轮实测。它等于"必须有中转"，中转就是后端</td></tr><tr><td>4</td><td>Cloudflare Pages + Supabase 默认方案</td><td><strong>双重不可靠</strong>：<code>pages.dev</code> / <code>workers.dev</code> 自 2022 年起长期被 DNS 污染/阻断，国内社区大量实测；Supabase 免费版 7 天无活动暂停，且国内直连链路质量不可控</td><td>默认方案应换成国内链路（见 5.1）</td></tr><tr><td>5</td><td>代码放 GitHub 私有仓库 + 部署</td><td><strong>免费账号的私有仓库不能用 GitHub Pages</strong>（官方文档明确：私有仓库 Pages 需 Pro/Team/Enterprise）。这是计划里的一个隐藏矛盾</td><td>要么公开仓库、要么开 Pro、要么换托管</td></tr><tr><td>6</td><td>腾讯云 CloudBase 作为候选</td><td>国内直连成立，但免费体验版是<strong>每账号 1 个环境、每月 3000 资源点（1000 点≈1 元）、每 6 个月要手动续期</strong>（0 元续但要完成分享任务），到期停服隔离后销毁</td><td>够用，但"半年续一次"必须固化成日历提醒，否则半年后同步静默失效</td></tr><tr><td>7</td><td>没提 LeanCloud</td><td><strong>已出局</strong>：LeanCloud 中国大陆版 2026-01 公告停止对外服务（2027-01 停服），且已停止新用户注册</td><td>别再作为备选讨论，浪费一轮</td></tr><tr><td>8</td><td>国内静态托管"免费"</td><td>阿里云 OSS 默认域名访问 HTML 会<strong>强制下载</strong>（<code>Content-Disposition: attachment</code>，2025-12 起扩大地域），必须绑已备案自定义域名</td><td>"零成本"和"国内稳定 HTTPS 入口"是冲突的，见 S1</td></tr></table>
+<hr>
+<h2>2. 严重（不改就会翻车，或根本开不了工）</h2>
+<h3>S1. 部署入口在计划里是空的，而它可能比开发更耗时</h3>
+<p><strong>现象</strong>：PWA 的安装前提是"HTTPS + manifest + service worker"，而方案里"静态托管候选"一直悬着。把三条候选按国内实际情况过一遍：</p>
+<ul><li><strong>Cloudflare Pages</strong>：<code>pages.dev</code> 被污染，校园网大概率打不开 → 直接出局。</li><li><strong>GitHub Pages</strong>：① 免费账号的私有仓库不能用（见上表 5）；② <code>github.io</code> 在国内时通时断，iOS 蜂窝网络下也常失败。<strong>一个"时通时断"的入口对 PWA 是致命的</strong>：SW 更新、manifest 校验、首屏加载全部依赖它。</li><li><strong>国内 OSS/COS 直接托管</strong>：默认域名强制下载 HTML，绑自定义域名 = 买域名 + <strong>ICP 备案（约 2–3 周）</strong>。这直接击穿"零成本、不赶工期但想快点用起来"的假设。</li></ul>
+<p><strong>为什么会翻车</strong>：不是不能装，是"今天能装、明天打不开"，而 Miyazaki 会理解为"你做的软件坏了"。而且这是唯一一个<strong>不写代码也可能卡住两周</strong>的环节。</p>
+<p><strong>改法（按推荐度排序）</strong>：</p>
+<ol><li><strong>主选：腾讯云 CloudBase 静态托管 + 默认域名</strong>（<code>xxx.tcloudbaseapp.com</code>，国内节点、自带 HTTPS、不涉及备案）。顺手把后端也放同一个环境，链路和 CORS 全部同源，省掉一半联调。<strong>阶段 0 必须先实测默认域名能正常返回 HTML 而不是被强制下载</strong>（腾讯云对默认域名的合规策略会变，必须真机验一次）。</li><li>备选：让他申请 <strong>GitHub Student Developer Pack</strong>（深职大在读，凭学生证可过审）→ 免费 GitHub Pro + 一年免费域名。这一下同时解决"私有仓库 Pages"和"要一个自己的域名"，还能留作迁移资产。</li><li>兜底：本地局域网（<code>http://192.168.x.x</code>）<strong>不能</strong>装 PWA（非安全上下文），别指望。若 CloudBase 也黄了，就先用 <code>localhost</code> 在电脑上开发，iPhone 端延后。</li></ol>
+<p><strong>验证方式</strong>：一个只有 <code>&lt;h1&gt;</code> 的 hello 页面，在 iPhone 上"添加到主屏幕"打开、断网能开、地址栏消失，三项全过才算阶段 0 结束。</p>
+<hr>
+<h3>S2. "整份 TXT 读进内存再切章"会在 iPhone 上闪退，而存储格式没定</h3>
+<p><strong>现象</strong>：第 3 步写的是"编码自动识别 → 切章"，隐含了"把文件读成一个字符串"。实测约束：</p>
+<ul><li>《龙族》合集几十 MB。GBK 解码后 JS 字符串按 UTF-16 存，<strong>峰值内存约等于原文件 1.5–2 倍</strong>（几十 MB 文件 = 上百 MB 字符串），再加一段正则匹配产生的临时对象、再加 IndexedDB 序列化时的 Blob 拷贝。</li><li>iOS Safari 的 JS 堆上限远低于桌面，且<strong>主线程长时间同步计算会直接被 watchdog 杀掉</strong>（不是报错，是白屏/闪退，控制台里什么都没有）。</li></ul>
+<p><strong>为什么会翻车</strong>：这是"第一天导入第一章就挂"，不是边缘情况。</p>
+<p><strong>改法（这是必须先定死的数据格式，晚定必返工）</strong>：</p>
+<ol><li><strong>导入只在 Worker 里做一次流式转码</strong>：<code>Blob.slice</code> 分块（建议 1–4 MB）→ <code>TextDecoder(enc, {stream:true})</code> 增量解码 → 立即写成 UTF-8 分片存起来。<strong>从此所有代码只面对 UTF-8</strong>，不再有 GBK 分支。</li><li><strong>存储用 OPFS 而不是 IndexedDB</strong>（Safari 16.4+ 支持 <code>createSyncAccessHandle</code>）：几十 MB 顺序读写在 Worker 里是毫秒级，IndexedDB 存大 Blob 在 iOS 上有已知的 <code>open</code> 卡顿和写放大。若不想上 OPFS，则 IndexedDB 里<strong>必须分片</strong>（每片 ≤ 4 MB），禁止 <code>getAll()</code>。</li><li><strong>编码判定的正确做法</strong>：不要用"先试 UTF-8 失败再回退 GBK"这种顺序猜测（UTF-8 解码有大量字节序列在 GBK 里也合法，反之亦然，会误判）。做法是：看 BOM → <code>new TextDecoder('utf-8', {fatal:true})</code> 试解前 64 KB，抛错就判 GB18030（<strong>不是 GBK，用 gb18030，它是 GBK 的超集，能解掉 GBK 缺字的生僻字</strong>）→ 再用前 2000 字的"常用汉字占比"做一次合理性校验兜底。</li><li><strong>字节偏移 vs 字符偏移</strong>：所有索引一律存 <strong>UTF-8 字节偏移</strong>，只在渲染时需要"章节窗口"，再局部解码成字符串算码点偏移。混用两种偏移是这类项目最经典的 bug 来源。</li></ol>
+<p><strong>验证方式</strong>：拿真实的《龙族》全本，在 iPhone 上导入并观察：导入耗时、峰值内存（Xcode/远程调试）、完成后能否立刻翻到最后一章。这条不过，后面不用做。</p>
+<hr>
+<h3>S3. 用"滚动百分比 × 章字数"换算字符偏移，误差可达 2–3 屏</h3>
+<p><strong>现象</strong>：第 8 节问题 4 正是在问这个，但方案里没有答案，而验收标准（"停在同一句"）完全依赖它。</p>
+<p><strong>误差估算</strong>（量级足够说明问题）：一章 5000 字、段均 40 字（125 段）、字号 18 时 iPhone 一行约 22 字。每个段落最后一行平均空半行 → 损失 <code>125 × 0.5 × 22 ≈ 1375 字</code>，约 <strong>3 个屏幕</strong>。而且段落越短（对话密集的段落常常只有 5–10 字）误差越大，字体重排后比例全部失效。<strong>结论：百分比换算这条路直接否掉，不要试。</strong></p>
+<p><strong>改法（三段式，缺一不可）</strong>：</p>
+<ol><li><strong>章内切块</strong>：把当前章按段落切成 block，每个 block 带 <code>data-char</code>（章内码点偏移）。一章 5000–8000 字全量渲染 &lt; 50 ms，可行；<strong>若单章 &gt; 3 万字则强制分段加载</strong>（见 G6）。</li><li><strong>滚动定位用 DOM，不用数学</strong>：滚动时 <code>document.elementFromPoint(x, 视口顶部+1px)</code> → 取最近的 <code>[data-char]</code> 祖先 → 得到精确的章内偏移。iOS 上这比 <code>caretRangeFromPoint</code> 稳（后者在 fixed 元素上返回 null，还要处理 text node 拆分）。</li><li><strong>恢复定位用 Range</strong>：已知偏移 → 找到 block → <code>Range.setStart</code> 到具体字符 → <code>getBoundingClientRect()</code> → <code>scrollTo(top - 40)</code>。<strong>这一步的精度是"准到字"，不是"准到段落"</strong>，验收标准才可能达成。</li></ol>
+<p><strong>顺带一个坑</strong>：滚动容器必须用<strong>文档本身滚动</strong>（<code>body</code>），不要用内部 <code>div</code> 加 <code>overflow:auto</code>。iOS 的橡皮筋回弹、<code>100vh</code> 在独立窗口下的动态高度、<code>scrollTop</code> 在键盘弹出时的漂移，全都会污染"当前可见位置"的判定。</p>
+<hr>
+<h3>S4. 同步只发"一个当前进度快照"，会静默丢进度（比 Ren 自查第 7 条更严重）</h3>
+<p><strong>现象</strong>：第 4 节只有一个"当前进度包"，更新方式是"比较 updatedAt + 取更远"。这个模型表达不了三种真实状态：</p>
+<ul><li>手机离线读了 20 章，还没推上去；电脑打开，停在原处（没有产生更新），于是<strong>手机一联网就把电脑覆盖</strong>——这没问题；但如果电脑也往前读了一点，就会产生两个"未同步更新"，此时"取更远"会赢，可<strong>用户可能就是想接着手机的位置看</strong>。</li><li>用户<strong>故意往回翻</strong>（重读某一章）时，"更远"规则会把他永远拽在书末。这是设计性 bug，不是边缘情况——他读完《龙族》第一部很可能回头翻第二部。</li><li><code>updatedAt</code> 用的是<strong>本机时钟</strong>，两端时钟漂移时，"最新时间"这个判据本身就不可信。</li></ul>
+<p><strong>改法（最小代价，但要预留字段）</strong>：</p>
+<ol><li>每条进度加 <strong><code>deviceId</code> + <code>deviceSeq</code>（该设备单调递增）</strong>。云端按 <code>设备</code> 各存一条，客户端登录时<strong>拉全部设备</strong>，而不是"拉最新一条"。</li><li>客户端记 <strong><code>lastAckedSeq</code>（自己已被云端确认的序号）</strong>。判断"我有没有未同步的更新"= <code>mySeq &gt; lastAckedSeq</code>。这一步就把"离线更新"和"时间戳"彻底解耦了。</li><li><strong>冲突不用自动规则裁决</strong>：两端都有未同步更新时，弹一次选择——"手机读到 第45章（3 分钟前）/ 电脑读到 第47章（刚刚），去哪边？"。默认高亮"更远"那条，用户点一下就定。"取更远"作为<strong>默认选项</strong>是合理的，作为<strong>自动执行</strong>是错的。</li><li>再补一条体验设计：<strong>打开书时不要静默跳到对端位置</strong>。若对端位置与本机差异 &gt; 1 屏，顶部出一条可点击的提示条"接手机的位置（3 分钟前）"。这同时解决了"怕被拽走"的心理成本和"忘了同步"的实际问题。</li></ol>
+<hr>
+<h3>S5. bookId 用内容哈希，对"同书不同版本"必然失效，且失败方式不可见</h3>
+<p><strong>现象</strong>：方案自己也承认（自查第 3 条）没解决。真实场景是：他今天在电脑上用的是某网站下的版本（带广告头、CRLF、GBK），明天在手机上从"文件"App 拿到另一个版本（无广告头、LF、已被转成 UTF-8）。两者 SHA-256 不同 → bookId 不匹配 → <strong>进度看起来凭空消失</strong>（其实在云端，只是没人认领）。</p>
+<p>比"匹配不上"更糟的是"<strong>用户不知道该怎么办</strong>"。</p>
+<p><strong>改法</strong>：</p>
+<ol><li><strong>bookId 不做同步主键</strong>。本地给每本书一个 UUID 作为主键；云端进度记录挂这个 UUID。</li><li>每本书额外存<strong>签名（signature）</strong>，分三层，宽容度递增：<ul><li>严格：规范化后全文 SHA-256（去掉 BOM、统一换行、去首尾空白、可选去广告行）</li><li>宽松：<strong>抽样 simhash</strong>（每 500 字取一片，共 32 片）——对"多几行广告、少几行"高度不敏感</li><li>结构化：<strong>章节标题序列的哈希列表</strong>（标题一般跨版本稳定，比正文稳）</li></ul></li><li>第二台设备导入时，若 UUID 不存在，用"宽松签名 + 章节标题序列相似度"去找云端已有的书，命中就弹一个明确的确认框：<strong>"检测到这本书看起来是《龙族III 黑月之潮》（相似度 94%），要接上电脑的进度吗？"</strong> ——把"识别"降级成"建议 + 用户确认"，比任何自动算法都可靠，且成本极低。</li><li>再留一条人肉后路：设置页的"把进度接到这本书"。</li></ol>
+<hr>
+<h3>S6. "改字号不跳"这条硬要求，成本被低估</h3>
+<p><strong>现象</strong>：第 4 步写"改完立即用字符序号 + 锚点句重新定位"，但改字号会触发<strong>整章重排</strong>。一章几万字 + 中文字体切换时，iOS 上重排 + 布局抖动可达数百毫秒，期间如果直接 <code>scrollTo</code> 会明显"闪一下"或跳错。</p>
+<p><strong>改法</strong>：</p>
+<ol><li>顺序必须是：<strong>记录锚点 → 改样式 → 等一帧（<code>requestAnimationFrame</code>）→ 再量 → 再 <code>scrollTo</code></strong>，且 <code>scroll-behavior: auto</code>（不能用 smooth，会二次跳动）。</li><li>重排前把滚动容器 <code>visibility: hidden</code> 一帧不是好办法（iOS 会重算）。更稳的是<strong>先用 <code>style.setProperty('--fs', ...)</code> 改字号 → 立刻用 <code>getBoundingClientRect</code> 读目标 block 的相对位置差 → <code>scrollBy(delta)</code></strong>。用"差值 scrollBy"而不是"绝对值 scrollTo"，能规避 <code>scrollTop</code> 在重排瞬间被重置的问题。</li><li><strong>换字体同样触发重排</strong>，且 <code>Kaiti SC</code> 在 Windows 上不存在 → 字体列表必须用<strong>语义别名 + 多平台 font stack</strong>（"宋体族" = <code>'Songti SC', SimSun, serif</code>），不要存具体字体名。字体名直接存进设置，两端表现会完全不同。</li><li><strong>验收标准要给容差</strong>："重排后目标句仍在视口内（±1 行）"就算通过，否则永远扯皮。</li></ol>
+<hr>
+<h2>3. 一般（影响体验或后期维护，不致命）</h2>
+<h3>G1. Wake Lock 的 fallback 和重入</h3>
+<p>iOS 18.4+ 全支持，但：① 必须在用户可见、且通常要求一次用户手势后 <code>request</code>；② 切后台/锁屏后锁自动释放，必须在 <code>visibilitychange</code> 回来时<strong>重新 request</strong>；③ 低电量模式下可能不生效；④ 失败时不要弹错误，<strong>静默降级 + 设置页标一句"本设备可能无法保持常亮"</strong>。兜底方案：静音循环 <code>&lt;video&gt;</code>（老 NoSleep 手法），代价是耗电。另外要提醒：常亮 + 亮屏阅读，iPhone 续航会明显下降。</p>
+<h3>G2. iOS 存储风险的正确表述</h3>
+<p>不是"会被系统回收"，而是"<strong>用户会删图标/清数据/换机</strong>"。所以：</p>
+<ul><li>开机尽早 <code>await navigator.storage.persist()</code>，把结果记下来，设置页显示"本地数据保护：已开启/未开启"。</li><li>提供<strong>导出整库</strong>（书 + 进度 + 设置打包成一个文件，走 iOS 分享面板存到"文件"App）。这是换机/清缓存唯一的救命稻草，成本半天。</li><li>进度永远以云端为准，书丢了只影响离线，不影响"接着读"。</li></ul>
+<h3>G3. 切章规则的实际难度被低估</h3>
+<p>《龙族》合集至少有这几种干扰，方案里只写了"用第X章 / 第X回 / 卷名规律切分"：</p>
+<ul><li><strong>目录页重复</strong>：TXT 开头常有一份"目录"，把每章标题又列一遍 → 不处理会出现"每章切两遍，一半是空章"。识别办法：连续 N 行都是标题样式且中间没有正文（行长度 &lt; 20 字且占比 &gt; 80%）→ 判定为目录区，跳过。</li><li><strong>数字混用</strong>："第45章" / "第四十五章" / "第 45 章" / "第45章　迷途" 都要归一到同一个归一化标题（<code>第{数字}章{标题去空格}</code>），<strong>归一化后的标题哈希是跨版本对齐的关键</strong>（见 S5）。</li><li><strong>正文误命中</strong>：对话里出现"第一章"、"他说第三章的时候"会误切 → 规则必须限制"整行匹配 + 行长 &lt; 30 + 前后有空行"。</li><li><strong>卷名格式极不统一</strong>："龙族Ⅰ 火之晨曦" / "龙族II 悼亡者之瞳" / "【龙族Ⅲ】" 混用罗马数字与中文数字。</li><li><strong>兜底</strong>：切不到章节时按固定字数切伪章节，<strong>但必须保证不切断段落、不切断 UTF-16 代理对</strong>，否则锚点句会跨块。</li></ul>
+<h3>G4. 单章过长</h3>
+<p>切章失败时可能整部只有几个标题 → 单章几十万字。必须加<strong>最大章长上限</strong>（建议 2 万字），超过就按段落边界再切"伪子章"。否则"只渲染当前章"这条保护形同虚设。</p>
+<h3>G5. 锚点句匹配必须是模糊匹配，不能是 <code>indexOf</code></h3>
+<p>验收标准里写了"两端版本略有差异的 TXT 不许错位"，这就意味着锚点匹配要能容忍：空格差异、标点半角/全角差异、多字少字、"的/地/得"被换过。做法：锚点存<strong>前后各 40 字</strong>，匹配时先做归一化（去空白、全半角统一、去标点），再在 ±5000 字窗口内做最长公共子串/编辑距离阈值判定；<strong>并且段落本身存一个 <code>paragraphHash</code>（归一化后 crc32）作为一级定位</strong>，锚点句只作二级校正。单靠一句 20–30 字的 <code>indexOf</code>，在对话密集处会命中错误位置。</p>
+<h3>G6. 章末衔接</h3>
+<p>"滚动到章末自动接下一章"会让"当前章"的判定和定位逻辑复杂一倍（跨章边界时偏移该算谁的）。<strong>建议 MVP 明确不做无缝拼接</strong>：章末显示一个"下一章 →"按钮，点了再加载。这是范围削减，不是能力不足——它能省掉一整类 bug。</p>
+<h3>G7. 进度保存时机</h3>
+<p><code>beforeunload</code> 在 iOS PWA 上不可靠（App 被系统回收时根本不触发）。必须三保险：滚动节流 500 ms 写本地 → <code>visibilitychange</code>（hidden）+ <code>pagehide</code> 再写一次 → 启动时若发现"上次异常退出"，用最近一次写入的位置恢复并提示。这是"我明明看到第 300 章，打开却回到上一章"的唯一成因。</p>
+<h3>G8. service worker 更新策略</h3>
+<p>他自己用，最省事也最不坑的做法：</p>
+<ul><li><code>register('/sw.js', { updateViaCache: 'none' })</code>；</li><li>每次页面 <code>visible</code> 时 <code>reg.update()</code>；</li><li>新 SW <code>install</code> 后直接 <code>skipWaiting()</code> + <code>clients.claim()</code>，页面检测到 <code>controllerchange</code> 后<strong>自动 reload 一次</strong>（加个 <code>sessionStorage</code> 标记防止循环）；</li><li>设置页永远显示版本号 + "检查更新"按钮。</li><li>静态资源文件名带 hash，<code>index.html</code> 设 <code>Cache-Control: no-cache</code>。</li><li>已知 iOS 坑：PWA 卡在旧版本时，唯一 100% 的办法是<strong>长按图标删除重装</strong>，这句话要写进排障文档。</li></ul>
+<h3>G9. <code>start_url</code> / <code>scope</code> 一旦改了，已装好的图标会白屏</h3>
+<p>部署在子路径（如 <code>xxx.tcloudbaseapp.com/reader/</code>）时，<code>start_url: "./"</code>、<code>scope: "./"</code> 相对路径处理错一次，装完之后打开就是白屏，而且看不出原因。<strong>阶段 0 的 hello 页面必须验一遍子路径部署</strong>。</p>
+<h3>G10. 多部重号与"卷"的定位依赖</h3>
+<p>方案把 <code>volume</code> 放进定位主键，但"如果 TXT 本身没有明确卷名标记"就没法分卷（自查第 5 条）。<strong>建议反过来</strong>：定位主键用 <code>globalCharOffset + 章节标题归一化哈希 + 锚点</code>，<code>volume</code> 只作为 UI 展示。这样"没有卷名"退化成"章节编号重号"，而重号本身靠标题哈希就能区分（"第四十五章 迷途" vs "第四十五章 归途"）。<strong>卷名不该是定位的必要条件。</strong></p>
+<hr>
+<h2>4. 建议（可选，但性价比高）</h2>
+<ul><li><strong>A1｜点击翻屏</strong>：他双手拇指有腱鞘炎，"滚动要持续划"是真实痛点。加一个几乎零成本的功能：<strong>点击屏幕下 1/3 = 前进一屏，上 1/3 = 后退一屏，中间 1/3 = 呼出菜单</strong>。实现上就是 <code>scrollBy({top: clientHeight - 60, behavior:'smooth'})</code>，<strong>不引入分页、不影响字符锚定</strong>。这一条能让"滚动还是翻页"的争论直接消失。</li><li><strong>A2｜自动滚动</strong>：可选，速度 6 档，手指随便一碰就暂停。对腱鞘炎比点击更友好。成本约半天。</li><li><strong>A3｜章节人工校正</strong>：长按章节可"重命名 / 合并到上一章 / 拆分"。切章算法永远有 5% 的脏数据，给用户一个入口比把算法调到 100% 便宜得多。</li><li><strong>A4｜导出/导入整库</strong>：见 G2，换机和清缓存的唯一保险。</li><li><strong>A5｜进度条文案</strong>："第 45/128 章 · 全书 37%"，比页码有意义。</li><li><strong>A6｜首屏别自动跳</strong>：见 S4 第 4 点，做成提示条。</li><li><strong>A7｜同步码不要手打</strong>：他打字少。推荐交互：Windows 端生成同步码 → 一键复制成一段文本 → 微信发给自己 → iPhone 微信里点开长按复制 → 回 App 粘贴。<strong>同设备内 Safari 与主屏 App 共享剪贴板</strong>，全程零输入。（iOS Safari 不支持 <code>BarcodeDetector</code>，别设计扫码流程。）</li><li><strong>A8｜字体列表用语义别名</strong>：见 S6 第 3 点，<code>宋体 / 黑体 / 楷体</code> 三档 + 多平台 font stack 就够，别做字体商店。</li></ul>
+<hr>
+<h2>5. 逐条回答第 8 节的 10 个问题</h2>
+<h3>5.1 后端选型：哪个最稳？WebDAV 的 CORS 通不通？</h3>
+<p><strong>WebDAV 直接否掉</strong>：坚果云无 CORS 头，前端直连必然失败；要中转就是自建后端，等于没省。<strong>Supabase 否掉</strong>：海外链路 + 7 天暂停，对"每天读一会的个人应用"反而是最不该踩的组合。<strong>Cloudflare Pages 否掉</strong>（作主入口）。</p>
+<p><strong>推荐：腾讯云 CloudBase（国内直连）</strong>，理由：</p>
+<ul><li>静态托管 + 云数据库 + 匿名登录 SDK 在同一个环境里，<strong>同源、免 CORS、免域名、自带 HTTPS</strong>，这是它相对其它方案最大的结构性优势；</li><li>免费体验版 3000 资源点/月，对"一天几十次读写一条 &lt; 1 KB 的记录"是天文数字级别的够用；</li><li>国内直连，校园网不会拦。</li></ul>
+<p><strong>必须接受它的两个约束</strong>（写进计划，别当没想到）：</p>
+<ol><li><strong>每 6 个月手动续期一次</strong>（0 元续但要完成分享任务）。忘了就是停服隔离 → 销毁。<strong>必须设日历提醒</strong>，这是这个方案唯一的长期运维成本。</li><li>匿名登录 / 自定义登录要在控制台手动开启，且免费环境的鉴权能力边界要以实测为准。</li></ol>
+<p><strong>备选（我更倾向先做这个，见 5.9）：零后端</strong>。第一版<strong>根本不做云端</strong>，进度靠"手动互传一段短码"（复制粘贴，见 A7）。好处：开箱即用、无运维、无暂停、无隐私外泄；坏处：要手动。<strong>但它的真实成本只有"每次换设备读之前复制一次"</strong>——而他一天可能只切换一两次。<strong>建议 MVP 用零后端，把 CloudBase 放到第二阶段</strong>，这样"能不能做出阅读器"不被任何云服务阻塞。</p>
+<p>第三选项（如果 CloudBase 出问题）：GitHub Gist 存进度（<code>api.github.com</code> 在国内可达性尚可，且无暂停、无额度），代价是要在客户端存一个 PAT（可随时吊销，且只勾 <code>gist</code> 权限）。可以当"零成本真同步"的折中。</p>
+<h3>5.2 bookId 与字符偏移：有没有比锚点句更稳的对齐办法？</h3>
+<p>有，而且不复杂，核心是<strong>把"识别"降级成"建议"</strong>：</p>
+<ol><li>三级签名（严格 SHA-256 / 抽样 simhash / 章节标题序列哈希），见 S5；</li><li>进度的定位优先级：<code>paragraphHash</code>（归一化段落 crc32，章内搜索）→ <code>anchorBefore</code> 归一化模糊匹配（±5000 字窗口）→ <code>offsetInChapter</code> 比例 → 章首；</li><li><strong>UI 上暴露置信度</strong>：置信度低时显示"位置可能不准，已跳到第 45 章开头"，而不是假装准；</li><li>跨版本对齐用<strong>章节标题哈希序列</strong>做一次"全局对齐"，把"旧版第 45 章"映射到"新版第 45 章"，再在章内用段落哈希，比纯字符偏移稳一个数量级。</li></ol>
+<h3>5.3 iOS 本地存储持久化？重导入后云端进度还能接上吗？</h3>
+<p>能，而且被系统回收的概率比 Ren 担心的低得多（iOS 17+ 主页 Web App 独立容器 + ITP 豁免 + <code>persist()</code> 按启发式直接授予）。做法：</p>
+<ul><li>尽早 <code>persist()</code> 并记录结果；</li><li>大文件用 OPFS / IndexedDB 分片，别用 localStorage 存书；</li><li>提供导出整库；</li><li><strong>重导入后靠"宽签名 + 章节标题序列"自动认领 + 用户点一次确认</strong>（S5）。bookId 变了不影响，因为 UUID 只是本地主键，认领逻辑看签名。</li></ul>
+<h3>5.4 只渲染当前章 + 滚动，位置换算怎么做最稳？</h3>
+<p>见 S3。要点复述：<strong>别用百分比</strong>；章内切段落块 + <code>data-char</code>；滚动用 <code>elementFromPoint</code> 取块；恢复用 <code>Range.getBoundingClientRect</code> + <code>scrollTo</code>；滚动容器用文档本身；单章 &gt; 2–3 万字强制分段；章末不做无缝拼接（G6）。</p>
+<p>百分比换算的误差量级：<strong>2–3 屏</strong>（估算过程见 S3），远大于"一句"的容差。这个方案必须放弃。</p>
+<h3>5.5 Wake Lock 在 iOS 的真实支持？</h3>
+<p>支持，但有版本坑和重入要求，见 G1。<strong>iOS 27 上是可用的</strong>（18.4 修复了主屏 Web App 的 partial 问题），但必须做：手势触发、<code>visibilitychange</code> 重入、失败静默降级、静音 video 兜底。</p>
+<h3>5.6 同步码怎么设计最简单又够安全？</h3>
+<ul><li><strong>熵</strong>：128 bit（16 字节 CSPRNG）→ Crockford Base32 编码 26 字符，分组显示 <code>XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-</code>。Crockford 排除了 <code>0/O</code>、<code>1/I/L</code>，手输不歧义。</li><li><strong>存</strong>：服务端只存 <code>HMAC-SHA256(固定盐, code)</code> 作为房间 ID，<strong>原码不落库</strong>。这样即便库被拖，也反推不出码。</li><li><strong>加密（加分项，成本极低）</strong>：用 <code>HKDF(code, "progress")</code> 派生 AES-GCM key，进度内容加密后再上云。服务端只见密文——顺带解决"云厂商能看到你在读什么书"这个他一直介意（版权/隐私）的点。这条我认为值得做。</li><li><strong>防爆破</strong>：128 bit 本身无法爆破，真正的风险是<strong>服务端被刷消耗资源点</strong>。加"每 IP 每分钟 10 次 + 单房间每分钟 30 次"的限速就够，不需要验证码。</li><li><strong>绑定/解绑</strong>：绑定 = 输入码；解绑 = 本机清除；换码 = 生成新码 + 把旧码的进度迁过去 + 旧码立即失效。<strong>建议"换码"而不是"删数据"</strong>，避免误操作丢进度。</li></ul>
+<h3>5.7 "取更远"在故意回读时怎么办？</h3>
+<p>见 S4。"更远"从<strong>规则</strong>降级为<strong>默认选项</strong>：冲突时弹一次选择，默认高亮更远的那条。同时用 <code>deviceSeq + lastAckedSeq</code> 把"离线未同步"和"故意回读"区分开——<strong>故意回读不算冲突</strong>（它也是正常推进 seq），只有"两端都有未推送更新"才是冲突。这样 99% 的情况下用户看到的是一条提示条，而不是一个弹窗。</p>
+<h3>5.8 部署与更新策略</h3>
+<p>见 G8 + G9。一句话版：<strong>入口先落到 CloudBase 默认域名 → 资源带 hash → index.html no-cache → SW <code>skipWaiting</code> + 自动 reload 一次 → 设置页永远显示版本号</strong>。iOS 卡旧版的终极手段是删图标重装，写进排障文档。</p>
+<h3>5.9 工期与分工：分几个阶段？哪一步最耗时？</h3>
+<table><tr><th>阶段</th><th>内容</th><th>预估</th><th>风险</th></tr><tr><td><strong>0. 入口与探针</strong></td><td>CloudBase hello 页 → iPhone 安装成功 → 三个探针页（TextDecoder GBK / Wake Lock / OPFS 写入 50 MB）</td><td>0.5 天</td><td><strong>若需备案则 2–3 周</strong>，所以必须先做</td></tr><tr><td>1. 存储与切章</td><td>Worker 流式转码 → UTF-8 分片 → 章节索引 → 目录识别 → 归一化标题</td><td>1.5–2 天</td><td><strong>最耗时、最易翻车</strong>，真实文本一定脏</td></tr><tr><td>2. 阅读器</td><td>渲染、段落块、滚动定位、字号/字体/行距/主题、改设置不跳</td><td>1.5–2 天</td><td>第二易翻车（S3/S6）</td></tr><tr><td>3. 本地进度</td><td>保存时机三保险、恢复、常亮、点击翻屏</td><td>0.5 天</td><td>低</td></tr><tr><td>4. 同步</td><td>同步码、加密、推送/拉取、冲突提示条</td><td>1 天</td><td>中（若走零后端只要 0.3 天）</td></tr><tr><td>5. 真机联调</td><td>版本差异书、断网、换机、长读</td><td>1–2 天</td><td>中</td></tr></table>
+<p><strong>总计 5–7 个工作日</strong>（不含备案等待）。<strong>最耗时且最可能卡住的是阶段 1</strong>，其次是阶段 2 的"改字号不跳"。同步反而是最不难的——这跟直觉相反，Ren 花在同步上的篇幅偏多了。</p>
+<p><strong>分工建议</strong>：Ren 出数据结构（第 6 节的 schema）、切章规则的白名单/黑名单、验收用例表；dsh 负责实现 + 真机调试 + 抓真实文本的脏数据回传给 Ren 改规则。<strong>验收用例必须由 Ren 事先写成清单</strong>（例如"手机读到'他站在雨中'这一句 → 电脑打开定位到同一句"），否则"停在同一句"会变成主观判断。</p>
+<h3>5.10 还有什么是都没想到的？</h3>
+<ol><li><strong>校园网的隐性拦截</strong>：部分高校对未备案域名做 DNS 劫持/弹窗；对非 80/443 端口、<code>WebSocket</code> 也可能拦。→ 这也是为什么选国内托管。</li><li><strong>TXT 从 iPhone"文件"App 导入</strong>：若文件在 iCloud Drive 且未下载到本地，Safari 读取会先触发下载，大文件可能超时。→ 导入前先"在文件 App 里打开一次"确保本地副本；这个指引要写进说明。</li><li><strong>TXT 脏数据清单</strong>（真实小说站下载的文件几乎必中）：广告头尾（"本书由xxx整理"）、章节内的"（本章完）"、<code>[插图]</code>占位、HTML 残留标签、<code>&amp;nbsp;</code>、零宽字符、全角空格、竖排引号、GB18030 生僻字（用 gbk 解码会变成 <code>?</code>）、混入的繁体/火星文。→ 导入时做一次<strong>"清洗预览"</strong>（显示前 500 字 + 检测到的编码 + 剔除的行数），让他点确认。</li><li><strong>UTF-8 BOM</strong>：首行多一个 <code>\uFEFF</code> 会让"第一章"的正则首行匹配失败。→ 去 BOM。</li><li><strong>书丢了怎么办</strong>：他自己都没想到"哪天手机清了数据，书要重新导入"。→ A4 导出整库。</li><li><strong>多本书</strong>：MVP 只提了一本《龙族》，但书架/删除/重命名/封面（用首字色块）这些会自然长出来，schema 里要有 <code>books</code> 表。</li><li><strong>数据版本</strong>：进度包/本地库都要带 <code>schemaVersion</code>，第一版就得有，否则第二版改结构时会直接读到脏数据。</li><li><strong>电量</strong>：常亮 + 字体渲染，长时间阅读 iPhone 发热耗电明显。别在 UI 上承诺"很省电"。</li><li><strong>隐私</strong>：同步码 = 唯一凭证，泄露 = 泄露"他在读什么书"。加密（5.6）能把这个风险降到"只能看到密文"。</li><li><strong>"从苹果图书迁移过来"</strong>：他现在在苹果图书里读到某处，新 App 第一次打开时<strong>要能手动定位</strong>（跳到章节 + 手动滚动 + 点一下"以此为起点"）。这是第一次使用的必经路径，别忘了。</li></ol>
+<hr>
+<h2>6. 建议替换的第 4 节进度包 schema</h2>
+<pre><code class="lang-jsonc">{
+  "schema": 1,
+  "bookId": "本地 UUID（不是内容哈希）",
+  "bookSig": {
+    "chars": 1234567,
+    "normSha256": "规范化全文哈希（严格匹配）",
+    "simhash": "32×8bit 抽样指纹（宽松匹配，Base64）",
+    "chapterTitleHashes": ["a1b2c3d4", "..."],   // 跨版本章节对齐
+    "encoding": "gb18030",
+    "bytes": 4718592
+  },
+  "pos": {
+    "chapterIndex": 45,
+    "chapterTitle": "第四十五章 迷途",
+    "chapterTitleNorm": "第45章迷途",              // 去空格/统一数字后的归一化
+    "chapterTitleHash": "9f2e1c07",
+    "offsetInChapter": 3200,                       // 码点偏移
+    "paragraphIndex": 87,
+    "offsetInParagraph": 12,
+    "paragraphHash": "1a2b3c4d",                   // 归一化段落 crc32（一级定位）
+    "globalCharOffset": 1234567                    // 仅作提示，不作主键
+  },
+  "anchors": { "before": "前文 40 字", "after": "后文 40 字" },
+  "device": "windows",
+  "deviceSeq": 42,                                  // 本设备单调递增
+  "updatedAt": 1764700000000                        // 仅展示，不用于裁决
+}</code></pre>
+<p><strong>定位优先级</strong>：<code>paragraphHash</code>（章内精确） → <code>anchors.before</code> 归一化模糊匹配 → <code>offsetInChapter</code> 比例 → 章首。<strong>每一级都要返回置信度</strong>，UI 据此决定要不要提示。</p>
+<p><strong>云端存储</strong>：<code>progress/{roomId}/{deviceId}</code> 一条，内容 AES-GCM 加密。客户端拉全量（设备数 ≤ 3，数据量可忽略）。</p>
+<hr>
+<h2>7. 开工前置：阶段 0 的四个探针（不写业务代码）</h2>
+<p>一个页面 + 四个按钮，必须在 Miyazaki 的两台真机上全过：</p>
+<ol><li><strong>PWA 安装</strong>：hello 页 → iPhone 添加到主屏幕 → 打开无地址栏 → 飞行模式能打开。</li><li><strong>编码</strong>：内置一段 GBK 字节 → <code>new TextDecoder('gb18030')</code> 解码 → 显示正确中文（验证 Safari 的 legacy encoding 支持，别只信文档）。</li><li><strong>存储</strong>：Worker 里往 OPFS 写 50 MB 再读回，记录耗时；同时 <code>navigator.storage.persist()</code> 的返回值。<strong>这一条决定 S2 走 OPFS 还是 IndexedDB 分片。</strong></li><li><strong>常亮</strong>：<code>navigator.wakeLock.request('screen')</code> → 屏幕 60 秒不熄灭 → 切后台再回来能否重新获取。</li></ol>
+<p>四个都过 → 阶段 0 结束，可以开工。任何一个不过 → 方案要改，<strong>而且现在改比写完再改便宜 10 倍</strong>。</p>
+<hr>
+<h2>8. 我认为 Ren 判断正确、不该改的部分</h2>
+<p>写清楚，免得下一轮把对的东西改坏：</p>
+<ul><li><strong>绝不存页数</strong> —— 完全正确，且理由表述准确。</li><li><strong>排版设置不同步</strong> —— 正确。</li><li><strong>书文件不上云，两端各导入</strong> —— 正确，省流量、省存储、避版权，代价是 S5 那套认领机制，值得。</li><li><strong>MVP 不做 EPUB/PDF、书城、笔记</strong> —— 正确，范围控制得住。</li><li><strong>PWA 而非原生</strong> —— 正确，$99/年 + 审核确实不值得为一个人做的阅读器付。</li><li><strong>先实测再定后端</strong> —— 正确的方法论，本文只是把"实测项"收窄成了 4 个探针。</li><li><strong>第 5 节 7 步拆解</strong> —— 结构清晰，可以直接当里程碑用。</li></ul>
+<hr>
+<h2>附：本文引用的关键外部事实</h2>
+<ul><li>Wake Lock 在 iOS 16.4–18.3 主屏 Web App 中为 partial，18.4 起完整支持：<a href="https://caniuse.com/mdn-api_wakelock_request" target="_blank" rel="noopener">https://caniuse.com/mdn-api_wakelock_request</a></li><li>WebKit 存储策略（iOS 17 起配额与 Storage API）：<a href="https://webkit.org/blog/14403/updates-to-storage-policy/" target="_blank" rel="noopener">https://webkit.org/blog/14403/updates-to-storage-policy/</a></li><li>ITP 对主屏 Web App 第一方域名的 7 天清理豁免：<a href="https://webkit.org/tracking-prevention/" target="_blank" rel="noopener">https://webkit.org/tracking-prevention/</a></li><li>坚果云 WebDAV 无 CORS（NextChat 内置代理的成因）：<a href="https://github.com/ChatGPTNextWeb/NextChat/issues/3423" target="_blank" rel="noopener">https://github.com/ChatGPTNextWeb/NextChat/issues/3423</a></li><li>CloudBase 资源点与免费体验版：<a href="https://docs.cloudbase.net/quick-start/resource-point" target="_blank" rel="noopener">https://docs.cloudbase.net/quick-start/resource-point</a> 、 <a href="https://tcb.cloud.tencent.com/pricing" target="_blank" rel="noopener">https://tcb.cloud.tencent.com/pricing</a></li><li>CloudBase 免费版半年续期：<a href="https://tcb.cloud.tencent.com/blog/2026/07/28/cloudbase-free-trial-renewal" target="_blank" rel="noopener">https://tcb.cloud.tencent.com/blog/2026/07/28/cloudbase-free-trial-renewal</a></li><li>Supabase 免费版 7 天无活动暂停：<a href="https://supabase.com/docs/guides/platform/free-project-pausing" target="_blank" rel="noopener">https://supabase.com/docs/guides/platform/free-project-pausing</a></li><li>GitHub Pages 私有仓库需 Pro/Team：<a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages</a></li><li>阿里云 OSS 默认域名强制下载：<a href="https://www.alibabacloud.com/help/zh/oss/user-guide/0048-00000114" target="_blank" rel="noopener">https://www.alibabacloud.com/help/zh/oss/user-guide/0048-00000114</a></li><li>LeanCloud 大陆版停止服务公告（2026-01）：<a href="https://www.zhihu.com/question/1994148456902718122" target="_blank" rel="noopener">https://www.zhihu.com/question/1994148456902718122</a></li></ul>
+<hr>
+<p>*评审完成：2026-12-02，dsh。可直接转给 Ren 汇总；第 2 节的 S1–S6 建议进"开工前必须修正"清单。*</p>
+</body>
+</html>

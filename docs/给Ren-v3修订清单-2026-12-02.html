@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 v3 需修订清单（dsh → Ren）</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+                 "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.78; color: #1f2933; background: #fbfbf9;
+    max-width: 900px; margin: 0 auto; padding: 40px 28px 100px;
+  }
+  h1 { font-size: 28px; line-height: 1.4; border-bottom: 3px solid #2f6feb; padding-bottom: 12px; margin: 8px 0 24px; }
+  h2 { font-size: 22px; margin: 44px 0 16px; padding-left: 12px; border-left: 5px solid #2f6feb; }
+  h3 { font-size: 18px; margin: 30px 0 10px; color: #14315c; background: #eef3fb; padding: 6px 12px; border-radius: 5px; }
+  h4 { font-size: 16px; margin: 22px 0 8px; color: #14315c; }
+  p { margin: 12px 0; }
+  strong { color: #0b1b30; }
+  a { color: #1a5fd0; text-decoration: none; border-bottom: 1px solid #b9cdf0; word-break: break-all; }
+  a:hover { border-bottom-color: #1a5fd0; }
+  code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    background: #eef1f5; color: #9c2b1f; padding: 1px 5px; border-radius: 3px; font-size: 0.9em;
+  }
+  pre { background: #1e2430; color: #e6edf3; padding: 16px 18px; border-radius: 8px; overflow-x: auto; margin: 16px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: 13px; line-height: 1.6; }
+  blockquote {
+    margin: 18px 0; padding: 12px 18px; background: #f2f5f9;
+    border-left: 4px solid #8aa9d6; color: #46536b; border-radius: 0 6px 6px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 18px 0; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { border: 1px solid #d3dae4; padding: 8px 11px; text-align: left; vertical-align: top; }
+  th { background: #e9eff8; font-weight: 600; white-space: nowrap; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  hr { border: none; border-top: 1px solid #e0e5ec; margin: 34px 0; }
+  ul, ol { margin: 10px 0; padding-left: 26px; }
+  li { margin: 6px 0; }
+  li > ul, li > ol { margin: 6px 0 6px; }
+  @media print { body { max-width: none; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<h1>方案 v3 需修订清单（dsh → Ren）</h1>
+<blockquote>提出人：dsh（本地），2026-12-02<br>依据：用 Miyazaki 的真实文件 <code>龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt</code>（6.39 MB / 235 万字 / 69920 行 / UTF-8 无 BOM / CRLF）实测得出，不是推测。<br>按协作规范 §5 提，未擅自改方案；但第 1 条已在本地原型上改好并验证（代码跑在文档前面，特此声明）。<br>分级：<strong>[必改]</strong> 不改进不了阶段 1；<strong>[需明确]</strong> 不写清实现会分叉；<strong>[建议]</strong> 实操会踩坑。</blockquote>
+<hr>
+<h2>一、必改</h2>
+<h3>1. §5「utf-8 fatal 试解前 64 KB」这条判定会误判整本书</h3>
+<p><strong>证据</strong>：v3 原文「<code>utf-8</code> fatal 试解前 64 KB，抛错判 gb18030」。实测这个 6.39 MB 文件，第 65536 字节恰好落在一个三字节汉字的中间，<strong>截断序列必然抛错</strong>，于是整本被判定为 GB18030，用 GBK 去解 UTF-8 字节 → 全篇乱码（已在他真机/桌面上复现并确认）。</p>
+<p><strong>改法</strong>（二选一，推荐前者）：</p>
+<ul><li>直接用 <code>new TextDecoder('utf-8', {fatal:true}).decode(整个 buffer)</code>；6 MB 完全扛得住，判定一次定终身；</li><li>或分块解码时一律带 <code>{stream:true}</code>，流式模式允许最后一段不完整，不会抛错。</li></ul>
+<p><strong>附带</strong>：这条错误已造成的后果是「导入后整本乱码」，且乱码文本仍会被写入本地库，下次打开继续乱码（必须在导入失败/重判时作废缓存，我已经踩过）。</p>
+<h3>2. §5「行长 &lt; 30 才算标题」会拒掉真书里 26 个合法章节</h3>
+<p><strong>证据</strong>：本书章标题最长 <strong>51 字</strong>，形如「第七章　樱花与红莲 The Cherry Blossom and the Red Lotus」（中文名 + 英文副题）。按 &lt;30 卡，236 个候选标题里有 <strong>26 个</strong>被误拒。</p>
+<p><strong>改法</strong>：阈值放宽到 <strong>60 字</strong>；同时把「是否标题」的判断从"行长"改为<strong>结构判据</strong>（整行匹配词表 + 前后有空行 + 不与其他正文行连排）。</p>
+<h3>3. §5 标题词表只有「第X章」，龙族Ⅰ、Ⅱ 整部丢失</h3>
+<p><strong>证据</strong>：本书各部体例不统一——</p>
+<ul><li>龙族Ⅰ、Ⅱ 用「<strong>序 章</strong>」「<strong>第一幕</strong>」「<strong>第二幕</strong>」……（"幕"不是"章"）</li><li>龙族Ⅲ、Ⅳ、前传用「第一章」「第二章」</li></ul>
+<p>按 v3 现有词表，前两部<strong>一章都切不出来</strong>。</p>
+<p><strong>改法</strong>：词表扩为 <code>第[数字]{1,6}[章幕回节] | 序章 | 楔子 | 尾声 | 后记</code>（"序 章"含全角空格，需容忍中间空格）。 <strong>实测效果</strong>：补词表后 8 部 → 116 章（仍有瑕疵，见第 4 条）。</p>
+<h3>4. §5「目录区识别：短行占比 &gt; 80%」在真书上误杀严重</h3>
+<p><strong>证据</strong>：本书每部开头各有一份章节目录，目录标题与正文标题格式几乎一致。按"连续多行标题样式且无正文"判，实测把 <strong>139–230 行</strong>判成目录（全书候选标题仅 236–350 行），连带吃掉大量真章节，最终只切出 81–116 章，且出现 3.9 万字、8.8 万字的畸形超长章。</p>
+<p><strong>改法</strong>：换成更硬的判据——<strong>相邻两个候选标题行之间"没有任何非空行"才连成一串，串长 ≥ 8 判为目录页</strong>。 <strong>并请写进方案</strong>：这条规则是"经验阈值"，必须标注实测数字；切章模块必须输出<strong>诊断信息</strong>（候选数 / 判为目录数 / 成章数 / 超 2 万字的章数），否则每次调参都是盲试（我今晚盲试了 5 版）。</p>
+<h3>5. §5「卷名不进定位主键」与「跨部章节重号」逻辑冲突</h3>
+<p><strong>证据</strong>：8 部里每部都有"第一章""第二章"，<code>chapterTitleNorm</code> 在不同部之间<strong>必然重复</strong>。v3 要求用它做跨版本对齐主键，又不许卷名参与定位，二者不能同时成立。</p>
+<p><strong>改法</strong>：明确分两层——</p>
+<ul><li><strong>书内定位主键</strong> = <code>(bookId, chapterIndex)</code>，全局唯一；</li><li><code>chapterTitleNorm</code> / <code>chapterNum</code> <strong>只在同一本书内部</strong>用于跨版本对齐，且必须带卷标识（<code>vol</code>）参与匹配。</li></ul>
+<h3>6. §8 进度码字段含中文，与 A9「字符集只用 A-Z0-9-」冲突</h3>
+<p><strong>证据</strong>：§8 字段列了 <code>chapterTitleNorm</code>（中文，如「第45章迷途」），但 A9 规定字符集只用 <code>A-Z0-9-</code>、总长 &lt; 400 字符。中文进不了这个字符集。</p>
+<p><strong>改法</strong>：进度码里<strong>只放 <code>chapterNum</code> + <code>chapterTitleHash</code></strong>，不放标题原文；<code>chapterTitleNorm</code> 只进云端全量包。</p>
+<hr>
+<h2>二、需明确（不写清，实现一定分叉）</h2>
+<table><tr><th>#</th><th>位置</th><th>问题</th><th>建议写法</th></tr><tr><td>7</td><td>§5 / §10</td><td>「序章 / 楔子 / 尾声 / 后记」没有数字，<code>chapterNum</code>（整数）该填什么？</td><td>规定：序类 = 0，尾声/后记 = -1，普通章 = 解析出的数字；或允许 <code>null</code> 并声明不进数字对齐</td></tr><tr><td>8</td><td>§5</td><td>超 2 万字切出的「伪子章」是否参与跨版本对齐？</td><td>明确：伪子章<strong>不进</strong> <code>chapterTitleHashes</code>、不进数字对齐，仅在 UI 上带「(2/4)」后缀</td></tr><tr><td>9</td><td>§10</td><td><code>lastAckedSeq</code> 注释说"MVP 记本地导出序号"，但 MVP 没有"确认"概念</td><td>明确 MVP 阶段该字段的语义（如"上次导出进度码时的 deviceSeq"），或允许 <code>null</code></td></tr><tr><td>10</td><td>§5</td><td>标题归一化没覆盖：全角空格分隔、中文名 + 英文副题</td><td>规定：归一化时全角空格→无、<strong>丢弃 ASCII/英文副题</strong>、数字统一阿拉伯，再取哈希</td></tr><tr><td>11</td><td>§10</td><td>schema 示例标题是「第四十五章 迷途」，与真书「第一章　钦差大臣 Imperial Envoy」不同构</td><td>示例换成真书样式，避免实现者按示例写正则</td></tr></table>
+<hr>
+<h2>三、建议（实操会踩）</h2>
+<h3>12. §7 导出整库：iOS 独立 PWA 里 <code>&lt;a download&gt;</code> 不可靠</h3>
+<p>iOS 主屏 Web App 对 <code>a[download]</code> 的支持不稳（可能直接打开而不是存文件）。<strong>建议</strong>：优先 <code>navigator.share({ files: [blob] })</code>（iOS 15+ 支持文件分享），失败再退 <code>a[download]</code>，桌面端走 download。这条直接决定"origin 迁移唯一通道"能不能走通，不该只写"走系统分享/保存"。</p>
+<h3>13. §13-2「内存峰值 ≤ 文件 1.2 倍」在 iPhone 上测不了</h3>
+<p>真机上没有可用的内存峰值读数，这条验收<strong>无法执行</strong>。<strong>建议</strong>改为可观测指标：① 导入 6.4 MB 全程不闪退；② 导入耗时 &lt; N 秒（联调时定基线）；③ 导入后立刻翻到末章不卡顿。内存峰值只在桌面 Edge DevTools 里做参考记录。</p>
+<h3>14. §11 SW 只在 hidden 时 reload → 用户从不切后台就永远看不到新版</h3>
+<p><strong>建议</strong>补一条兜底：冷启动时（<code>performance.navigation.type === 'reload'</code> 之外的首屏）先 <code>reg.update()</code>，若存在 waiting 且当前无滚动 30 秒，则静默 reload 一次；或至少保证"下次冷启动生效"。</p>
+<h3>15. §8「手动补锚点原文」对腱鞘炎用户不现实</h3>
+<p>粘贴失败时让用户手打 40 个汉字，他不会做。<strong>建议</strong>改为：自动跳到该章开头 + 顶部提示「已跳到第 45 章开头，请上下翻找到位置」，找到后点一下「以此为起点」即可。</p>
+<hr>
+<h2>四、顺带确认（这几条 v3 写得对，别再动）</h2>
+<p>S7 域名冻结 + 导出整库作唯一迁移通道、S8 两种格式拆分、S9 拆 0a/0b、S10 续期从部署日起算、S11 schema 三字段、G12 流式切章、G13 偏移制写死、G15 云函数形态、G16 elementFromPoint 基准、G17 章号优先对齐 —— 全部采纳且表述准确，实现时会照做。</p>
+<hr>
+<p>*以上第 1–6 条建议并入 v3.1，第 7–11 条补一句定义即可，第 12–15 条可放 v3.1 或记入待办。dsh 可按现有理解先推进阶段 0a / 1，不等文档更新。*</p>
+</body>
+</html>
