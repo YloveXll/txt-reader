@@ -36,8 +36,11 @@ export function cnToNum(s) {
  */
 export function headingNum(line) {
   const t = String(line).trim();
-  if (/^序[ \u3000]?章$|^楔[ \u3000]?子$/.test(t)) return 0;
-  if (/^尾[ \u3000]?声$|^后[ \u3000]?记$/.test(t)) return -1;
+  // 允许带副标题：「序 章　白帝城」「楔子　归途」
+  if (/^序[ \u3000]?章(?:[ \u3000].*)?$/.test(t)) return 0;
+  if (/^楔[ \u3000]?子(?:[ \u3000].*)?$/.test(t)) return 0;
+  if (/^尾[ \u3000]?声(?:[ \u3000].*)?$/.test(t)) return -1;
+  if (/^后[ \u3000]?记(?:[ \u3000].*)?$/.test(t)) return -1;
   const m = t.match(/^第([0-9零一二三四五六七八九十百千两]{1,6})[章幕回节]/);
   return m ? cnToNum(m[1]) : null;
 }
@@ -51,6 +54,23 @@ export const DEFAULT_OPTS = {
   tocRunMin: 8,        // 目录串最小长度
   maxChapterLen: 20000 // 单章上限，超过按段落边界切伪子章
 };
+
+/**
+ * 标题归一化（v3.1 条10 / 条11）：
+ *   ① 全角空格与所有空白删除
+ *   ② 丢弃 ASCII / 英文副题（如「Imperial Envoy」）
+ *   ③ 中文数字统一转阿拉伯数字
+ * 例：「第一章　钦差大臣 Imperial Envoy」→「第1章钦差大臣」
+ */
+export function normalizeTitle(raw) {
+  let t = String(raw).replace(/[\u3000\s]+/g, '');
+  t = t.replace(/[A-Za-z][A-Za-z0-9'’.\-_:&,?!;()\/]*$/, '');
+  t = t.replace(/^第([0-9零〇一二三四五六七八九十百千两]{1,6})([章幕回节])/, (m, num, unit) => {
+    const v = cnToNum(num);
+    return v === null ? m : '第' + v + unit;
+  });
+  return t;
+}
 
 /**
  * @param {string} text 已统一为 \n 换行的全文
@@ -67,9 +87,15 @@ export function splitChapters(text, opts = {}) {
   let acc = 0;
   for (let i = 0; i < n; i++) { lineStart[i] = acc; acc += lines[i].length + 1; }
 
-  // 1) 候选标题行
+  // 1) 候选标题行。条2：结构判据为主——整行匹配词表 + 前后有空行，
+  //    防正文里孤零零一句「第一章」被当成章标题（行长上限已写进 HEAD_RE）。
   const cand = [];
-  for (let i = 0; i < n; i++) if (HEAD_RE.test(lines[i].trim())) cand.push(i);
+  for (let i = 0; i < n; i++) {
+    if (!HEAD_RE.test(lines[i].trim())) continue;
+    const prevBlank = i === 0 || lines[i - 1].trim() === '';
+    const nextBlank = i === n - 1 || lines[i + 1].trim() === '';
+    if (prevBlank || nextBlank) cand.push(i);
+  }
 
   // 2) 目录页：连续候选之间无正文 → 成串；串长 >= tocRunMin 判目录。
   //    另外：目录里的章号严格递增，一旦回退（如从「第十九章」回到「第一章」），
@@ -161,7 +187,17 @@ export function splitChapters(text, opts = {}) {
     for (const p of parts) withSub.push(p);
   }
 
-  chapters = withSub.map((c, i) => ({ ...c, idx: i }));
+  chapters = withSub.map((c, i) => {
+    const base = c.parentTitle || c.title;
+    return {
+      ...c,
+      idx: i,
+      // 条7：序章/楔子 = 0，尾声/后记 = -1，普通章 = 解析数字，取不到 = null
+      num: c.num !== undefined ? c.num : headingNum(base),
+      // 条8：伪子章的 norm 沿用母章，不参与对齐
+      norm: normalizeTitle(base)
+    };
+  });
 
   const lens = chapters.map((c) => c.end - c.start);
   const diag = {

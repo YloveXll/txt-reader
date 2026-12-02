@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { splitChapters } from '../src/split.js';
+import { splitChapters, normalizeTitle, headingNum } from '../src/split.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const slice = readFileSync(join(here, 'fixtures/lufei-slice.txt'), 'utf8');
@@ -93,6 +93,50 @@ test('完全切不出章时走兜底，不返回空数组', () => {
 test('空字符串不抛异常', () => {
   const { chapters } = splitChapters('');
   assert.ok(Array.isArray(chapters));
+});
+
+/* ---------- v3.1 条7 / 条10 / 条11：章号与标题归一化 ---------- */
+
+test('条11：真书样式标题归一化', () => {
+  assert.equal(normalizeTitle('第一章　钦差大臣 Imperial Envoy'), '第1章钦差大臣');
+  assert.equal(normalizeTitle('第七章　樱花与红莲 The Cherry Blossom and the Red Lotus'), '第7章樱花与红莲');
+  assert.equal(normalizeTitle('第十五章　潜龙升空之海 Dragon Sea'), '第15章潜龙升空之海');
+  assert.equal(normalizeTitle('第四十五章　迷途'), '第45章迷途');
+  assert.equal(normalizeTitle('第一幕　卡塞尔之门 The Gate to Cassell'), '第1幕卡塞尔之门');
+});
+
+test('条11：中文数字统一转阿拉伯', () => {
+  assert.equal(normalizeTitle('第十章'), '第10章');
+  assert.equal(normalizeTitle('第二十三章'), '第23章');
+  assert.equal(normalizeTitle('第九十九章'), '第99章');
+  assert.equal(normalizeTitle('第45章'), '第45章');
+});
+
+test('条10：全角空格与英文副题都要丢掉', () => {
+  const a = normalizeTitle('第三章　　零号    No.Zero');
+  assert.equal(a, '第3章零号');
+  assert.ok(!/[A-Za-z]/.test(normalizeTitle('第六章　王的裁决 The King’s Judgement')));
+});
+
+test('条7：序章=0、尾声=-1，不参与数字对齐（num<=0）', () => {
+  assert.equal(headingNum('序 章　白帝城'), 0);
+  assert.equal(headingNum('序章'), 0);
+  assert.equal(headingNum('楔子'), 0);
+  assert.equal(headingNum('尾声'), -1);
+  assert.equal(headingNum('后记'), -1);
+  assert.equal(headingNum('第一章'), 1);
+  assert.equal(headingNum('第十二章'), 12);
+  assert.equal(headingNum('正文的一句话'), null);
+});
+
+test('章节对象带 num / norm 字段', () => {
+  const { chapters } = splitChapters(slice);
+  for (const c of chapters) {
+    assert.ok('num' in c, '缺 num 字段');
+    assert.equal(typeof c.norm, 'string', '缺 norm 字段');
+    assert.ok(c.norm.length > 0, 'norm 不能为空');
+    assert.ok(!/[A-Za-z]/.test(c.norm), `norm 不应含英文: ${c.norm}`);
+  }
 });
 
 /* ---------- 真书切片（回归样本） ---------- */
