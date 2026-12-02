@@ -119,7 +119,8 @@ export function createReader(o) {
   /** 读当前位置：正文容器顶部向下一点，取最近的 [data-o] 段落 */
   function readOffset() {
     const rect = page.getBoundingClientRect();
-    const y = Math.max(2, rect.top) + 4;
+    // 探针必须落在固定顶栏（52px）之下，否则滚下去之后取到的是顶栏，永远读不到位置
+    const y = Math.max(rect.top, 52) + 8;
     const xs = [Math.min(60, window.innerWidth / 2), window.innerWidth / 2];
     for (let i = 0; i < xs.length; i++) {
       const el = document.elementFromPoint(xs[i], y);

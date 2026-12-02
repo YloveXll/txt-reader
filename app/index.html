@@ -143,10 +143,11 @@ function buildToc() {
       box = document.createElement('div');
       box.style.display = 'none';
       body.appendChild(box);
+      const myBox = box;   // 必须捕获当下这个 box，否则所有标题都作用到最后一个
       h.addEventListener('click', function () {
-        box.style.display = box.style.display === 'none' ? '' : 'none';
+        myBox.style.display = myBox.style.display === 'none' ? '' : 'none';
       });
-      if (i === reader.chapterIndex) box.style.display = '';
+      if (i === reader.chapterIndex) myBox.style.display = '';
     }
     const d = document.createElement('div');
     d.className = 'ci';
