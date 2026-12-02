@@ -15,6 +15,26 @@ export const BARE_RE = /^(?:序[ \u3000]?章|楔[ \u3000]?子|尾[ \u3000]?声|�
 /** 卷/部标题：龙族Ⅰ·火之晨曦 / 龙族III·黑月之潮（中） / 龙族 IV ·奥丁之渊 */
 export const VOL_RE = /^龙族[ⅠⅡⅢⅣⅤIVXivx前传0-9 、]{0,8}[·・].{1,24}$/;
 
+/**
+ * 「脏标题」：真书里有被上一句尾巴粘住的章标题，实测样本——
+ *   `组长第十章`（上一句以「组长」结尾，转换时和「第十章」黏成一行，导致整章被并入上一章）
+ * 规则：前面 1–4 个字符 + 完整的「第X章」，且前缀不含标点/数字/字母。
+ */
+const DIRTY_HEAD = /^(.{1,4})(第[0-9零一二三四五六七八九十百千两]{1,6}[章幕回节])$/;
+const BAD_PREFIX = /[。！？，、；："''（）《》【】\[\]0-9A-Za-z]/;
+
+/**
+ * 判定一行是不是章节标题；脏标题会被剥掉前缀。
+ * @returns {{title:string, bare:boolean, dirty:boolean, prefix?:string}|null}
+ */
+export function matchHeading(raw) {
+  const t = String(raw).trim();
+  if (HEAD_RE.test(t)) return { title: t, bare: BARE_RE.test(t), dirty: false };
+  const m = t.match(DIRTY_HEAD);
+  if (m && !BAD_PREFIX.test(m[1])) return { title: m[2], bare: true, dirty: true, prefix: m[1] };
+  return null;
+}
+
 const isAscii = (s) => /^[\x00-\x7F]*$/.test(s);
 
 /** 中文数字 → 整数（只处理常见 1–999 写法） */
@@ -101,8 +121,11 @@ export function splitChapters(text, opts = {}) {
   // 1) 候选标题行。条2：结构判据为主——整行匹配词表 + 前后有空行，
   //    防正文里孤零零一句「第一章」被当成章标题（行长上限已写进 HEAD_RE）。
   const cand = [];
+  let dirtyHeadings = 0;
   for (let i = 0; i < n; i++) {
-    if (!HEAD_RE.test(lines[i].trim())) continue;
+    const _h = matchHeading(lines[i]);
+    if (!_h) continue;
+    if (_h.dirty) dirtyHeadings++;
     const prevBlank = i === 0 || lines[i - 1].trim() === '';
     const nextBlank = i === n - 1 || lines[i + 1].trim() === '';
     if (prevBlank || nextBlank) cand.push(i);
@@ -120,7 +143,7 @@ export function splitChapters(text, opts = {}) {
       for (let x = cand[k - 1] + 1; x < cand[k]; x++) {
         if (lines[x].trim()) { hasBody = true; break; }
       }
-      const num = headingNum(lines[cand[k]].trim());
+      const num = headingNum((matchHeading(lines[cand[k]]) || { title: '' }).title);
       // 只在「正数章号回退」时断串：目录是 1..N 递增，正文重新从 1 开始。
       // 序章(0)/尾声(-1) 不参与这个判断——否则目录末尾的「尾声」会把串截断，
       // 让它自己变成一个章（真书书首目录里就有这种情况）。
@@ -131,7 +154,7 @@ export function splitChapters(text, opts = {}) {
         prevNum = null;
       }
     }
-    const curNum = headingNum(lines[cand[k]].trim());
+    const curNum = headingNum((matchHeading(lines[cand[k]]) || { title: '' }).title);
     if (curNum !== null) prevNum = curNum;
     run.push(cand[k]);
   }
@@ -141,9 +164,10 @@ export function splitChapters(text, opts = {}) {
   const out = [];
   for (const li of cand) {
     if (toc.has(li)) continue;
-    const t = lines[li].trim();
+    const _info = matchHeading(lines[li]);
+    const t = _info ? _info.title : lines[li].trim();
     let title, bodyLine;
-    if (BARE_RE.test(t)) {
+    if (_info ? _info.bare : BARE_RE.test(t)) {
       const extra = [];
       let j = li + 1;
       while (j < n && extra.length < 2) {
@@ -209,6 +233,7 @@ export function splitChapters(text, opts = {}) {
     lines: n,
     candidates: cand.length,
     tocLines: toc.size,
+    dirtyHeadings,
     chapters: chapters.length,
     volumes: new Set(chapters.map((c) => c.vol)).size,
     maxChapterLen: lens.length ? Math.max(...lens) : 0,

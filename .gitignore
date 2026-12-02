@@ -13,6 +13,7 @@ _scratch/
 # 真实书籍文件：版权原因不入库，只在本地
 *.txt
 !docs/测试样本/*.txt.sample
+!tests/fixtures/*.txt
 
 # 系统垃圾
 .DS_Store

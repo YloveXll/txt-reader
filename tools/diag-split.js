@@ -23,7 +23,7 @@ console.log('字符数     ', raw.length);
 console.log('行数       ', diag.lines);
 console.log('候选标题   ', diag.candidates);
 console.log('判为目录   ', diag.tocLines);
-console.log('成章       ', diag.chapters, '（其中伪子章', diag.pseudoChapters, '）');
+console.log('成章       ', diag.chapters, '（脏标题', diag.dirtyHeadings, '）');
 console.log('分部       ', diag.volumes);
 console.log('最长章     ', diag.maxChapterLen);
 console.log('超过 2 万字', over.length);
