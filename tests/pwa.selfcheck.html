@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>pwa selfcheck</title></head>
+<body>
+<script type="module">
+const S = {};
+(async () => {
+  // 1) manifest 可取、字段齐全、MIME 正确
+  try {
+    const r = await fetch('../manifest.webmanifest');
+    S.manifestStatus = r.status;
+    S.manifestType = r.headers.get('content-type');
+    const j = await r.json();
+    S.manifestName = j.name;
+    S.startUrl = j.start_url;
+    S.scope = j.scope;
+    S.display = j.display;
+    S.icons = (j.icons || []).map((i) => i.sizes + ':' + i.src);
+  } catch (e) { S.manifestErr = e.message; }
+
+  // 2) 图标可取
+  const icon = await fetch('../icon-180.png');
+  S.iconStatus = icon.status;
+  S.iconBytes = (await icon.arrayBuffer()).byteLength;
+
+  // 3) SW 注册并接管
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.register('../sw.js');
+      await navigator.serviceWorker.ready;
+      S.swScope = reg.scope;
+      S.swActive = !!reg.active;
+      S.controller = !!navigator.serviceWorker.controller;
+      // 4) 缓存里应有外壳
+      const names = await caches.keys();
+      S.cacheNames = names;
+      if (names.length) {
+        const c = await caches.open(names[names.length - 1]);
+        const keys = await c.keys();
+        S.cached = keys.map((k) => new URL(k.url).pathname).sort();
+      }
+    } catch (e) { S.swErr = e.message; }
+  } else {
+    S.swErr = '不支持 serviceWorker';
+  }
+
+  document.title = 'SELFCHECK ' + JSON.stringify(S);
+})().catch((e) => { document.title = 'SELFCHECK-ERR ' + e.message; });
+</script>
+</body>
+</html>

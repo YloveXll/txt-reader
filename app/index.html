@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>读书</title>
+<meta name="theme-color" content="#ffffff" id="themecolor">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="读书">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon-180.png">
 <style>
   :root { --bg:#ffffff; --fg:#1f2933; --dim:#8b95a1; --line:#e3e8ee;
           --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; --bar:rgba(255,255,255,.92); }
@@ -56,6 +63,12 @@
   #hint { position:fixed; left:0; right:0; bottom:0; z-index:15; padding:8px 12px;
           font:12px/1.5 system-ui,sans-serif; color:var(--dim); background:var(--bar);
           border-top:1px solid var(--line); display:none; }
+  /* G14：新版本提示条——前台只提示，不自动刷 */
+  #newver { position:fixed; left:0; right:0; bottom:0; z-index:16; display:none;
+            padding:10px 12px; text-align:center; font:13px/1.5 "Microsoft YaHei UI",system-ui,sans-serif;
+            color:#1f2933; background:#eef4ff; border-top:1px solid #cfdcf7; }
+  #newver button { margin-left:8px; border:0; background:#2f6feb; color:#fff;
+                   padding:5px 12px; border-radius:8px; font-size:13px; }
 </style>
 </head>
 <body>
@@ -98,13 +111,15 @@
       <button id="btnWake">开</button></div><span class="val" id="wakes"></span></div>
     <div class="row"><span>数据保护</span><span id="persist" style="width:auto;color:var(--fg)">—</span></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.5.0</span></div>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.5.1</span>
+      <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
 
 <input id="impfile" type="file" accept=".json,application/json" hidden>
 
 <div id="hint"></div>
+<div id="newver">新版本已就绪，下次打开生效<button id="btnUpdate">立即更新</button></div>
 
 <script type="module">
 import { splitChapters } from '../src/split.js';
@@ -114,7 +129,7 @@ import { saveBook, loadBook, savePosition, loadPosition, saveConfig, loadConfig,
 import { buildBackup, parseBackup } from '../src/backup.js';
 import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -149,6 +164,9 @@ function applyCfg() {
   r.setProperty('--lh', String(cfg.lh));
   r.setProperty('--ff', FONT_STACKS[cfg.font] || FONT_STACKS.song);
   document.body.className = cfg.theme === 'night' ? 'night' : cfg.theme === 'eye' ? 'eye' : '';
+  // manifest 的 theme_color 跟着主题走（v3 §11）
+  const tc = document.getElementById('themecolor');
+  if (tc) tc.setAttribute('content', cfg.theme === 'night' ? '#121212' : cfg.theme === 'eye' ? '#C7EDCC' : '#ffffff');
   document.getElementById('fs').value = String(cfg.fs);
   document.getElementById('fsv').textContent = cfg.fs + 'px';
   document.getElementById('lh').value = String(cfg.lh);
@@ -491,6 +509,73 @@ window.addEventListener('resize', function () {
 window.addEventListener('pagehide', persist);
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'hidden') persist();
+});
+
+/* ---------- Service Worker（v3 §11 / G8 / G14 / A16） ---------- */
+// 策略：前台只挂提示条，不自动刷新；页面转入后台时才自动 reload 一次（标记防循环）。
+let swReg = null;
+let reloadedForUpdate = false;
+
+function showNewVersion() {
+  const el = document.getElementById('newver');
+  if (el) el.style.display = 'block';
+}
+
+function hideNewVersion() {
+  const el = document.getElementById('newver');
+  if (el) el.style.display = 'none';
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('../sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      swReg = reg;
+      function noteWaiting() {
+        if (reg.waiting && navigator.serviceWorker.controller) showNewVersion();
+      }
+      noteWaiting();
+      reg.addEventListener('updatefound', function () {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showNewVersion();
+        });
+      });
+      // 前台可见时检查一次更新（页面可能开了很久）
+      if (document.visibilityState === 'visible') reg.update().catch(function () {});
+    }).catch(function () {});
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!swReg) return;
+    if (document.visibilityState === 'hidden') {
+      // 后台时把新版本顶上：下一次打开就是新版
+      if (document.getElementById('newver').style.display === 'block' && !reloadedForUpdate) {
+        reloadedForUpdate = true;
+        if (swReg.waiting) swReg.waiting.postMessage('skip-waiting');
+        setTimeout(function () { location.reload(); }, 50);
+      }
+    } else {
+      swReg.update().catch(function () {});
+    }
+  });
+}
+
+document.getElementById('btnUpdate').addEventListener('click', function () {
+  hideNewVersion();
+  if (swReg && swReg.waiting) { swReg.waiting.postMessage('skip-waiting'); setTimeout(function () { location.reload(); }, 80); }
+  else location.reload();
+});
+
+document.getElementById('btnCheckUpdate').addEventListener('click', function () {
+  if (!swReg) { hint('当前环境不支持离线缓存（需 https 或 localhost）'); return; }
+  hint('正在检查更新…', 2000);
+  swReg.update().then(function () {
+    setTimeout(function () {
+      if (document.getElementById('newver').style.display === 'block') hint('发现新版本，见底部提示条');
+      else hint('已是最新版本（' + APP_VERSION + '）');
+    }, 1200);
+  }).catch(function () { hint('检查更新失败'); });
 });
 
 (async function boot() {
