@@ -121,7 +121,7 @@
         placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴进度码」"
         style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.7.3</span>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.7.4</span>
       <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
@@ -139,8 +139,9 @@ import { saveBook, loadBook, savePosition, loadPosition, saveConfig, loadConfig,
 import { buildBackup, parseBackup } from '../src/backup.js';
 import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, findChapter } from '../src/rdcode.js';
+import { decideSwipe } from '../src/swipe.js';
 
-const APP_VERSION = '0.7.3';
+const APP_VERSION = '0.7.4';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -613,12 +614,47 @@ function turn(fn) {
   if (fn()) scheduleSave();
 }
 
+/** 有面板（目录/设置）打开时，滑动不翻页 */
+function panelOpen() {
+  return !!document.querySelector('.panel.on');
+}
+
+/**
+ * 触摸滑动翻页（Ren 2026-12-03 触摸修复）：
+ * 横滑达标才翻（判据在 src/swipe.js），一次手势只翻一页，滑动后吃掉随后的 click。
+ */
+let touchStart = null;
+let swipedAt = 0;
+
+stage.addEventListener('touchstart', function (e) {
+  if (!book || panelOpen() || e.touches.length !== 1) { touchStart = null; return; }
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, used: false };
+}, { passive: true });
+
+stage.addEventListener('touchend', function (e) {
+  const t = touchStart;
+  touchStart = null;
+  if (!t || t.used || !book) return;
+  const p = e.changedTouches && e.changedTouches[0];
+  if (!p) return;
+  const dir = decideSwipe(p.clientX - t.x, p.clientY - t.y);
+  if (!dir) return;                       // 轻点/竖划 → 交给点击分区
+  turn(dir === 'next' ? reader.nextPage : reader.prevPage);
+  swipedAt = Date.now();
+  if (e.cancelable) e.preventDefault();   // 抑制随后的 click
+}, { passive: false });
+
+// 滑动过程中不预判：判据只在 touchend 算一次，天然保证「一次手势只翻一页」。
+// （早期在 touchmove 里预置 used 标记，会把 touchend 的翻页整个吃掉，已删。）
+
+// 点击分区：左右各半屏（中间不再开目录，目录只走「目录」按钮）
 stage.addEventListener('click', function (e) {
+  if (Date.now() - swipedAt < 500) return;   // 刚滑过，别把这一下当点击
+  if (!book) return;
   const r = view.getBoundingClientRect();
   const x = e.clientX - r.left;
-  if (x > r.width * 2 / 3) turn(reader.nextPage);
-  else if (x < r.width / 3) turn(reader.prevPage);
-  else { buildToc(); document.getElementById('toc').classList.add('on'); }
+  if (x >= r.width / 2) turn(reader.nextPage);
+  else turn(reader.prevPage);
 });
 
 window.addEventListener('keydown', function (e) {

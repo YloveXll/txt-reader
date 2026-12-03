@@ -359,13 +359,16 @@ export function createReader(o) {
       .map(function (t) { return { ch: t.ch, col: colOfRect(t.el.getBoundingClientRect()) }; })
       .sort(function (a, b) { return a.col - b.col; });
     if (!tc.length) return { ch: curIdx, pageInChapter: 1, pagesInChapter: Math.max(1, pageCount) };
+    // 标题只要**出现在本屏**（双页时含右页）就算当前章：
+    // 否则新章标题落在右页时，页码已按新章算、章名却还停在旧章（Ren 2026-12-03 观察项）。
+    const lastVisible = page + perView - 1;
     let k = 0;
-    for (let i = 0; i < tc.length; i++) if (page >= tc[i].col) k = i;
+    for (let i = 0; i < tc.length; i++) if (lastVisible >= tc[i].col) k = i;
     const start = tc[k].col;
     const end = (k + 1 < tc.length) ? tc[k + 1].col : Math.max(start + 1, pageCount);
     return {
       ch: tc[k].ch,
-      pageInChapter: page - start + 1,
+      pageInChapter: Math.max(1, page - start + 1),
       pagesInChapter: Math.max(1, end - start)
     };
   }
@@ -404,8 +407,9 @@ export function createReader(o) {
   }
 
   function refreshCurrentChapter() {
-    const abs = offsetAtPage(page);
-    const next = chapterAt(chapters, abs);
+    // 用与页码同一个来源（chapterPageInfo），不再用 caret 取字反查章号：
+    // 两条路径在「新章标题落在跨页右页」时会给出不同答案，正是章名晚一屏的根因。
+    const next = chapterPageInfo().ch;
     if (next === curIdx) return;
     curIdx = next;
     const ch = chapters[curIdx];
