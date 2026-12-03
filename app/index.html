@@ -60,11 +60,11 @@
   #drop p { color:var(--dim); font-size:13px; line-height:1.7; }
   #drop .btn { display:inline-block; margin-top:20px; padding:12px 22px; border-radius:10px;
                background:#2f6feb; color:#fff; font-size:15px; }
-  #hint { position:fixed; left:0; right:0; bottom:0; z-index:15; padding:8px 12px;
+  #hint { position:fixed; left:0; right:0; bottom:0; z-index:60; padding:8px 12px;
           font:12px/1.5 system-ui,sans-serif; color:var(--dim); background:var(--bar);
           border-top:1px solid var(--line); display:none; }
   /* G14：新版本提示条——前台只提示，不自动刷 */
-  #newver { position:fixed; left:0; right:0; bottom:0; z-index:16; display:none;
+  #newver { position:fixed; left:0; right:0; bottom:0; z-index:61; display:none;
             padding:10px 12px; text-align:center; font:13px/1.5 "Microsoft YaHei UI",system-ui,sans-serif;
             color:#1f2933; background:#eef4ff; border-top:1px solid #cfdcf7; }
   #newver button { margin-left:8px; border:0; background:#2f6feb; color:#fff;
@@ -112,8 +112,12 @@
     <div class="row"><span>数据保护</span><span id="persist" style="width:auto;color:var(--fg)">—</span></div>
     <div class="row"><span>进度码</span><div class="seg">
       <button id="btnCopyCode">复制进度码</button><button id="btnPasteCode">粘贴进度码</button></div></div>
+    <div class="row" style="align-items:flex-start"><span>码</span>
+      <textarea id="codebox" rows="3" spellcheck="false"
+        placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴进度码」"
+        style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.6.0</span>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.6.1</span>
       <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
@@ -132,7 +136,7 @@ import { buildBackup, parseBackup } from '../src/backup.js';
 import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, findChapter } from '../src/rdcode.js';
 
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.6.1';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -265,7 +269,8 @@ function refreshBackButton() {
 
 document.getElementById('btnBack').addEventListener('click', function () {
   const prev = prevSnap(snaps);
-  if (!prev || !book) return;
+  if (!prev || !book) { hint('还没有更早的位置可以回'); return; }
+  document.getElementById('cfg').classList.remove('on');   // 关面板，直接看到跳转结果
   go(prev.chapterIndex, prev.offset);
   hint('已回到 ' + snapLabel(prev));
 });
@@ -284,6 +289,12 @@ function setWakeLabel(text) {
 
 async function acquireWake() {
   if (!('wakeLock' in navigator)) { wakeWanted = false; setWakeLabel('此浏览器不支持'); return; }
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) {
+    // Wake Lock 要求页面可见且有焦点，否则必定 NotAllowedError
+    wakeWanted = false;
+    setWakeLabel('失败：页面需在前台并获得焦点，点一下正文再开');
+    return;
+  }
   try {
     wakeLock = await navigator.wakeLock.request('screen');
     wakeLock.addEventListener('release', function () {
@@ -293,7 +304,7 @@ async function acquireWake() {
     setWakeLabel('已开启');
   } catch (e) {
     wakeWanted = false;
-    setWakeLabel('开启失败：' + (e && e.name ? e.name : '未知'));
+    setWakeLabel('失败：' + (e && e.name ? e.name : '未知') + '（页面需可见且有焦点）');
   }
 }
 
@@ -509,23 +520,41 @@ document.getElementById('btnCopyCode').addEventListener('click', async function 
     hint('生成失败：' + e.message, 6000); return;
   }
   if (!code) { hint('先打开一本书再复制进度码'); return; }
+  // 先把码放进面板里的文本框：不管剪贴板成不成，用户都能看见、能手动复制
+  const box = document.getElementById('codebox');
+  box.value = code;
+  box.focus();
+  box.select();
+  let copied = false;
   try {
     await navigator.clipboard.writeText(code);
-    hint('已复制进度码（' + code.length + ' 字符）：' + code.slice(0, 30) + '…', 7000);
+    copied = true;
   } catch (e) {
-    window.prompt('复制被浏览器拦了，请手动复制：', code);
+    copied = false;
   }
+  if (!copied) {
+    try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+  }
+  hint((copied ? '已复制' : '剪贴板被拦，请从上面的框里手动复制') + '：' + code.length + ' 字符', 8000);
 });
 
-document.getElementById('btnPasteCode').addEventListener('click', function () {
+document.getElementById('btnPasteCode').addEventListener('click', async function () {
   if (!book) { hint('先打开一本书'); return; }
-  const text = window.prompt('粘贴进度码：', '');
-  if (!text) return;
+  const box = document.getElementById('codebox');
+  let text = (box.value || '').trim();
+  if (!text) {
+    try { text = ((await navigator.clipboard.readText()) || '').trim(); } catch (e) { text = ''; }
+  }
+  if (!text) {
+    text = (window.prompt('把进度码粘到这里：', '') || '').trim();
+    if (!text) { hint('没有拿到进度码'); return; }
+  }
+  box.value = text;
   let d;
   try {
     d = decodeProgress(text);
   } catch (e) {
-    hint('进度码不可用：' + e.message, 7000); return;
+    hint('进度码不可用：' + e.message, 8000); return;
   }
   const sig = ensureBookSig();
   if (d.chars !== sig.chars || d.titleSeqRoot !== sig.titleSeqRoot) {
@@ -539,6 +568,7 @@ document.getElementById('btnPasteCode').addEventListener('click', function () {
     // G11 防倒退：本机更靠后时先确认，默认取消
     if (!window.confirm('本机读到第 ' + (cur.idx + 1) + ' 章，这段码是第 ' + (idx + 1) + ' 章，要覆盖吗？')) return;
   }
+  document.getElementById('cfg').classList.remove('on');   // 关面板，让用户直接看到跳转结果
   go(idx, d.offset);
   hint('已跳到第 ' + (idx + 1) + ' 章 · 章内第 ' + (d.offset + 1) + ' 字');
 });
