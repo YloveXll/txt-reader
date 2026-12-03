@@ -55,16 +55,17 @@ docs/               方案 v3、v3.1 落实情况、评审存档、修订清单�
 - 目录按部折叠、字号/行距/字体/三主题、进度本地记忆（`offsetGranularity: "char"`，码元）
 - 编码判定、IndexedDB 存书与进度、本地服务器
 - **阶段 3 全齐**：保存三保险（500ms 节流 + `visibilitychange`/`pagehide`）、**最近 5 条位置快照 +「回到上一个位置」**（规则在 `src/snaps.js`，可测）、**常亮 Wake Lock**（手势开、切回前台自动重获、失败静默降级）、**`storage.persist()` 状态显示**、**导出整库 / 导入整库**（`src/backup.js`，一文件含书+进度+设置+schema，导入先判 schema）
+- **阶段 4a 进度码**：`src/rdcode.js`（纯函数）+ 设置页「复制/粘贴进度码」；格式 `RDR1-1-chars-simhash-titleSeqRoot-chapterNum-titleHash-offset-anchorHash-seq-crc32`；
+  章号 >=0 十进制、**尾声/后记写 `E`、取不到写 `N`**（负数会撞 `-` 分隔符，Ren 裁定的硬规定）；整码实测 **68 字符**；防倒退默认取消
+- **PWA**：`manifest.webmanifest`（相对 `start_url`/`scope`）+ `sw.js`（导航网络优先、静态缓存优先）、图标、更新提示条（G14：前台只提示）
 - **整库文件体积（真书 117 章 / 2,276,138 字）= 6,718,184 字节 = 6.41MB**（UTF-8 字节，`Buffer.byteLength` 实测）。
   早前报告里写的 2.25MB 是**错的**：那是 `JSON 字符串 length / 1048576`，量的是 UTF-16 码元数，中文每字少算 2 字节。
   自检页已改成 `TextEncoder` 字节数，并保留 `jsonMBByCodeUnit` 一栏当反面参照。
-- 测试 18 条全绿；分页自检页 `tests/pager.selfcheck.html`（无头 Edge 跑，真书实测见 docs/v3.2-落实）
+- 测试 **49 条**全绿（split 18 + backup 9 + snaps 8 + rdcode 14）；自检页：`tests/pager.selfcheck.html`（分页往返）、`tests/backup.selfcheck.html`（整库往返）、`tests/pwa.selfcheck.html`（manifest/SW）
 
 **未完成**
-- 章末无缝拼接（需要全局字符偏移，属定位模型改动，必须 Ren 批）
-- 进度码（阶段 4a）：等 Ren 给书指纹（simhash / titleSeqRoot）与数字编码方式
-- PWA manifest + service worker（阶段 0b）
-- 真机验证（等 CloudBase 部署）；真机首屏排版耗时待回传
+- 章末无缝拼接（方案里没定义，Ren 要求先出提案，未批）
+- 真机验证（等 CloudBase 部署）；真机首屏排版耗时待回传；PWA 安装与离线、SW 更新策略待真机验
 
 ## 4. 切章基线数字（改任何规则前后都要对比这组）
 

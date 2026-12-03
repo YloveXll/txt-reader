@@ -110,8 +110,10 @@
     <div class="row"><span>常亮</span><div class="seg">
       <button id="btnWake">开</button></div><span class="val" id="wakes"></span></div>
     <div class="row"><span>数据保护</span><span id="persist" style="width:auto;color:var(--fg)">—</span></div>
+    <div class="row"><span>进度码</span><div class="seg">
+      <button id="btnCopyCode">复制进度码</button><button id="btnPasteCode">粘贴进度码</button></div></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.5.1</span>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.6.0</span>
       <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
@@ -128,8 +130,9 @@ import { decodeBuffer, normalizeText } from '../src/decode.js';
 import { saveBook, loadBook, savePosition, loadPosition, saveConfig, loadConfig, dropBook, saveSnaps, loadSnaps } from '../src/store.js';
 import { buildBackup, parseBackup } from '../src/backup.js';
 import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
+import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, findChapter } from '../src/rdcode.js';
 
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.6.0';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -457,6 +460,87 @@ document.getElementById('impfile').addEventListener('change', async function (e)
   openBook(out.book.name, out.book.text, out.book.encoding, out.book.chapters, out.pos);
   applyCfg();
   hint('已导入：' + out.meta.chapters + ' 章 / ' + out.meta.chars + ' 字 · 进度与排版已还原');
+});
+
+/* ---------- 进度码（4a：本机互传，格式与校验见 src/rdcode.js） ---------- */
+let bookSig = null;
+
+function ensureBookSig() {
+  if (!book) return null;
+  if (!bookSig || bookSig.forText !== book.text) {
+    const sig = makeBookSig(book.text, book.chapters);
+    sig.forText = book.text;          // 只在换书时重算（2.3M 字也只算一次）
+    bookSig = sig;
+  }
+  return bookSig;
+}
+
+function nextSeq() {
+  let n = 0;
+  try { n = Number(localStorage.getItem('rd.seq') || 0) || 0; } catch (e) {}
+  n += 1;
+  try { localStorage.setItem('rd.seq', String(n)); } catch (e) {}
+  return n;
+}
+
+function currentCode() {
+  const sig = ensureBookSig();
+  if (!sig) return null;
+  const p = reader.position();
+  if (p === null || p.off === null || p.off === undefined) return null;
+  const ch = book.chapters[p.idx];
+  return encodeProgress({
+    chars: sig.chars,
+    simhash: sig.simhash,
+    titleSeqRoot: sig.titleSeqRoot,
+    chapterNum: (ch.num === undefined ? null : ch.num),
+    chapterTitleHash: crc32(ch.norm || ch.title || ''),
+    offset: p.off,
+    anchorHash: anchorBeforeHash(book.text, ch.start + p.off),
+    deviceSeq: nextSeq()
+  });
+}
+
+document.getElementById('btnCopyCode').addEventListener('click', async function () {
+  let code;
+  try {
+    code = currentCode();
+  } catch (e) {
+    hint('生成失败：' + e.message, 6000); return;
+  }
+  if (!code) { hint('先打开一本书再复制进度码'); return; }
+  try {
+    await navigator.clipboard.writeText(code);
+    hint('已复制进度码（' + code.length + ' 字符）：' + code.slice(0, 30) + '…', 7000);
+  } catch (e) {
+    window.prompt('复制被浏览器拦了，请手动复制：', code);
+  }
+});
+
+document.getElementById('btnPasteCode').addEventListener('click', function () {
+  if (!book) { hint('先打开一本书'); return; }
+  const text = window.prompt('粘贴进度码：', '');
+  if (!text) return;
+  let d;
+  try {
+    d = decodeProgress(text);
+  } catch (e) {
+    hint('进度码不可用：' + e.message, 7000); return;
+  }
+  const sig = ensureBookSig();
+  if (d.chars !== sig.chars || d.titleSeqRoot !== sig.titleSeqRoot) {
+    if (!window.confirm('这条进度码不像当前这本书（字数或章节序列对不上）。仍要尝试定位吗？')) return;
+  }
+  const idx = findChapter(d, book.chapters);
+  if (idx < 0) { hint('当前书里找不到这条进度码对应的章'); return; }
+  const cur = reader.position();
+  const behind = cur.idx > idx || (cur.idx === idx && cur.off > d.offset);
+  if (behind) {
+    // G11 防倒退：本机更靠后时先确认，默认取消
+    if (!window.confirm('本机读到第 ' + (cur.idx + 1) + ' 章，这段码是第 ' + (idx + 1) + ' 章，要覆盖吗？')) return;
+  }
+  go(idx, d.offset);
+  hint('已跳到第 ' + (idx + 1) + ' 章 · 章内第 ' + (d.offset + 1) + ' 字');
 });
 
 /* ---------- 翻页输入：全部收敛到 nextPage / prevPage（v3.2 条4） ---------- */
