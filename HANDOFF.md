@@ -1,124 +1,153 @@
 # 交接单（新会话从这里开始读）
 
-> 最后更新：2026-12-03，提交见 `git log -1`
+> 最后更新：2026-12-03 16:1x，`origin/main` = `c6c959a`，应用版本 **0.6.2**
 > 这份文件存在的唯一目的：让一个**没有任何上下文的新会话**在五分钟内接手本项目。
 
 ---
 
 ## 0. 一句话
 
-只给一个人用的 TXT 小说阅读器（PWA），Windows Edge + iPhone 双端，目标是**阅读进度两端口自动接上**。现在能做到：桌面端导入《龙族》全本、干净切章、按块渲染、调排版、记住位置（精度到字、重开不漂）。还没做：双端同步、PWA 安装、真机验证。
+只给一个人用的 TXT 小说阅读器（PWA），Windows Edge + iPhone 双端，目标是**阅读进度两端口自动接上**。
+形态已按方案 v3.2 改为**分页翻页**（不是滚动）。桌面端已能：导入《龙族》全本、干净切章、分页阅读、调排版、按字记住位置、导出整库、生成/粘贴进度码、可安装 PWA。
+
+**已经在公网跑起来了**：<https://ylovexll.github.io/txt-reader/>
 
 ## 1. 立刻能跑起来
 
 | 项 | 值 |
 |---|---|
-| 仓库 | https://github.com/YloveXll/txt-reader （公开，main） |
-| 工作副本 | `D:\projects\txt-reader`（**就是这里**，已 clone 好，可直接开工） |
-| 旧工作区 | `D:\dsh\txt-reader` —— **已损坏，别碰**（见第 5 节第 6 条） |
-| SSH 私钥 | `D:\dsh\.ssh-keys\gh_txtreader`；known_hosts 在同目录 |
-| Node | `D:\dsh\node.exe`（v26.14.0），npm 同目录 |
-| 真书 | `C:\Users\hongyuan\Downloads\龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt`（6.39MB / 235 万字 / UTF-8） |
+| 仓库 | <https://github.com/YloveXll/txt-reader>（公开，`main`） |
+| 工作副本 | `D:\projects\txt-reader` |
+| 公网地址（GitHub Pages，演练入口） | <https://ylovexll.github.io/txt-reader/> → 自动跳到 `/app/index.html` |
+| 本地服务 | `D:\dsh\node.exe tools/serve.js 8099` → <http://127.0.0.1:8099/>（8098 是另一个 origin，等于全新库） |
+| 树 | `D:\dsh\node.exe`（v26.14.0） |
+| SSH 私钥 | `D:\dsh\.ssh-keys\gh_txtreader`（22 端口不通，**必须走 443**） |
+| 真书 | `C:\Users\hongyuan\Downloads\龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt`（6.39MB / 2,276,138 字） |
 
 ```powershell
-# 跑测试（必须直接跑文件，见坑 4）
-D:\dsh\node.exe tests/split.test.js        # 期望 17 条全绿
+cd D:\projects\txt-reader
 
-# 起本地服务并打开 http://127.0.0.1:8099/
-D:\dsh\node.exe tools/serve.js 8099
+# 四套测试，共 49 条，必须直接跑文件（见坑 4）
+D:\dsh\node.exe tests/split.test.js      # 18
+D:\dsh\node.exe tests/backup.test.js     # 9
+D:\dsh\node.exe tests/snaps.test.js      # 8
+D:\dsh\node.exe tests/rdcode.test.js     # 14
 
-# 全书切章诊断
-D:\dsh\node.exe tools/diag-split.js
+# 全书切章诊断（现在吃参数，别的机器也能跑）
+D:\dsh\node.exe tools/diag-split.js "C:\Users\hongyuan\Downloads\龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt"
+
+# 推送（22 端口不通，改成 443 走 ssh.github.com）
+$env:GIT_SSH_COMMAND='ssh -p 443 -i D:/dsh/.ssh-keys/gh_txtreader -o UserKnownHostsFile=D:/dsh/.ssh-keys/known_hosts'
+git push ssh://git@ssh.github.com:443/YloveXll/txt-reader.git main
 ```
 
 ## 2. 代码结构
 
 ```
-app/index.html      阅读器界面（ES module，必须走 http，不能 file://）
-src/split.js        切章：脏标题、目录页判据、卷名归一化、标题归一化
-src/reader.js       按块渲染 + 字符锚定定位（探针/还原同一条线，精度到字）
-src/decode.js       编码判定：整本严格 utf-8 → 失败才 gb18030
-src/store.js        IndexedDB 存书与进度
-tools/serve.js      本地静态服务器
-tools/diag-split.js 全书诊断
-tests/split.test.js 17 条用例
-dev/index.html      早期单文件原型，用旧切章逻辑，仅作参考
-docs/               方案 v3、v3.1 落实情况、评审存档、修订清单、修复记录
+index.html           仓库根，跳转页（Pages 短网址靠它）
+app/index.html       阅读器界面（ES module，必须走 http/https，不能 file://）
+src/split.js         切章：脏标题、目录页判据（runMax 断串）、卷名与标题归一化
+src/reader.js        分页引擎：多列排版、偏移↔页、nextPage/prevPage、refit/setLayout
+src/decode.js        编码判定：整本严格 utf-8 → 失败才 gb18030
+src/store.js         IndexedDB：book / pos / cfg / snaps
+src/backup.js        导出整库 / 导入整库（schema 校验，纯函数）
+src/snaps.js         最近 5 条位置快照（去抖、上限、文案，纯函数）
+src/rdcode.js        进度码编解码：crc32 / simhash32 / titleSeqRoot / anchorHash（纯函数）
+manifest.webmanifest PWA 清单（start_url/scope 用相对路径）
+sw.js                Service Worker（导航网络优先、静态缓存优先、清旧缓存）
+icon-180.png / icon-512.png
+tools/serve.js       本地静态服务器（含 .webmanifest MIME）
+tools/diag-split.js  全书诊断（读 argv[2] / BOOK_PATH）
+tests/*.test.js      四套单测（node:test）
+tests/*.selfcheck.html  真书自检页：pager（分页往返）/ backup（整库往返）/ pwa（manifest+SW）
+dev/index.html       早期单文件原型，旧切章逻辑，仅参考
+docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a 提案、章末无缝提案、评审存档
 ```
 
 ## 3. 当前进度
 
-**已完成**
-- 切章（脏标题 / 目录页 / 卷名归一化 / 章号解析 / 标题归一化），断串判据按 v3.2 用「串内最大正章号」
-- **阅读形态：分页翻页**（v3.2 条1–4）：宽屏双页（≥900px）、窄屏单页，全端无滚动；翻页入口只有 `nextPage`/`prevPage`（点击三分区、方向键/空格/PageUp·Down、滚轮、右键退页）
-- 逐字定位：分页下的「偏移 → 页」与「页首字 → 偏移」双向换算；改字号/行距/窗口尺寸按字符回位
-- 目录按部折叠、字号/行距/字体/三主题、进度本地记忆（`offsetGranularity: "char"`，码元）
-- 编码判定、IndexedDB 存书与进度、本地服务器
-- **阶段 3 全齐**：保存三保险（500ms 节流 + `visibilitychange`/`pagehide`）、**最近 5 条位置快照 +「回到上一个位置」**（规则在 `src/snaps.js`，可测）、**常亮 Wake Lock**（手势开、切回前台自动重获、失败静默降级）、**`storage.persist()` 状态显示**、**导出整库 / 导入整库**（`src/backup.js`，一文件含书+进度+设置+schema，导入先判 schema）
-- **阶段 4a 进度码**：`src/rdcode.js`（纯函数）+ 设置页「复制/粘贴进度码」；格式 `RDR1-1-chars-simhash-titleSeqRoot-chapterNum-titleHash-offset-anchorHash-seq-crc32`；
-  章号 >=0 十进制、**尾声/后记写 `E`、取不到写 `N`**（负数会撞 `-` 分隔符，Ren 裁定的硬规定）；整码实测 **68 字符**；防倒退默认取消
-  `deviceSeq` 口径（Ren 已批准为合规偏差）：**导出时 +1**，不是每次保存 +1——这正好对齐 v3.1 里 `lastAckedSeq`「上次导出时的序号」语义；
-  防倒退比的是**位置**不是 seq，不受影响
-- **PWA**：`manifest.webmanifest`（相对 `start_url`/`scope`）+ `sw.js`（导航网络优先、静态缓存优先）、图标、更新提示条（G14：前台只提示）
-- **整库文件体积（真书 117 章 / 2,276,138 字）= 6,718,184 字节 = 6.41MB**（UTF-8 字节，`Buffer.byteLength` 实测）。
-  早前报告里写的 2.25MB 是**错的**：那是 `JSON 字符串 length / 1048576`，量的是 UTF-16 码元数，中文每字少算 2 字节。
-  自检页已改成 `TextEncoder` 字节数，并保留 `jsonMBByCodeUnit` 一栏当反面参照。
-- 测试 **49 条**全绿（split 18 + backup 9 + snaps 8 + rdcode 14）；自检页：`tests/pager.selfcheck.html`（分页往返）、`tests/backup.selfcheck.html`（整库往返）、`tests/pwa.selfcheck.html`（manifest/SW）
+**已完成（都有测试或自检支撑）**
+
+- **切章**：脏标题剥离、目录页判据（含 v3.2 的 runMax 断串）、卷名归一化、章号解析、标题归一化
+- **阅读形态（v3.2 条1–4）**：分页翻页，宽屏双页（视口 ≥900px）/窄屏单页，全端无滚动；翻页入口统一为 `nextPage`/`prevPage`（点击三分区、方向键/空格/PageUp·Down、滚轮 260ms 节流、右键退页）
+- **定位（v3.2 条2/条7）**：进度只存「章 idx + 章内偏移（UTF-16 码元，行首字）」；偏移↔页双向换算；改字号先取位置再改样式再 `refit(keep)`；`offsetGranularity:"char"`，旧档按 `"para"` 解释
+- **阶段 3 全齐**：保存三保险（500ms 节流 + `visibilitychange` + `pagehide`）、最近 5 条位置快照 + 「回到上一个位置」、常亮 Wake Lock、`storage.persist()` 状态、**导出整库/导入整库**
+- **阶段 4a 进度码**：`src/rdcode.js` + 设置页「复制/粘贴进度码」；格式见第 5 节
+- **PWA**：manifest + SW + 图标 + 更新提示条（前台只提示，转后台才自动 reload）
+- **公网部署**：GitHub Pages（Source = `main` / `(root)`，加 `.nojekyll` 关掉 Jekyll，根 `index.html` 做跳转）
+- 测试 **49 条全绿**；整库真书体积 **6,718,184 字节 = 6.41MB**
 
 **未完成**
-- 章末无缝拼接（方案里没定义，Ren 要求先出提案，未批）
-- 真机验证（等 CloudBase 部署）；真机首屏排版耗时待回传；PWA 安装与离线、SW 更新策略待真机验
 
-## 4. 切章基线数字（改任何规则前后都要对比这组）
+- **章末无缝**：方案里没定义，Ren 要求先交提案；提案已交（`docs/章末无缝提案-2026-12-03.md`，方案 A 三章窗口式连续排版），**等 Ren 批**后才能动 `reader.js`
+- **CloudBase 主入口**：需 Miyazaki 实名认证；方案 v3 规定它才是冻结主入口，Pages 只是演练入口
+- **真机验证**：iPhone 侧排版/触摸/PWA 安装/SW 更新策略都还没验；大章首屏排版耗时未测
+- 目录去重（《黑月之潮（上）》源文件收了两版，1–7 重号）列为后续
+
+## 4. 关键数字基线（改规则前后必须对比）
 
 ```
 候选标题 351 / 判为目录 229 / 成章 117 / 分部 7 / 脏标题 1
 最长章 63,899   超过 2 万字 47   耗时 13ms
+各部长章数：12 / 21 / 23 / 11 / 24 / 17 / 9（前传）
 ```
 
-> 2026-12-03 变更：116 → 117、230 → 229。原因：目录串末尾的「尾声」(num=-1) 会把 `prevNum` 覆盖成 -1，
-> 正文重启到「第一章」时断串条件不成立，前传第一章（下午茶，6,303 字）被并进目录串丢掉。
-> 判据改为与「串内已出现过的最大正章号 runMax」比较后修正。Ren 已在云端独立复跑确认，见
-> `docs/v3.2-落实-2026-12-03.md`、`docs/修复-重开位置偏移-2026-12-03.md`。
+- 2026-12-03 变更：116→117、230→229。原因：目录串末尾的「尾声」把 `prevNum` 覆盖成 -1，正文重启到「第一章」断不了串，前传第一章「下午茶」6,303 字被并进目录页丢掉。判据改成跟「串内最大正章号 runMax」比较后修正。
+- 「超 2 万字 47」与 Ren 的 EPUB 版 48 的差：只有「第二十一章 小丑」——我这边 19,778、他那版 20,176，正好跨在 2 万阈值两侧。其余 45 章一一对上（我方每章短约 2%，版本差异）。
+- 整库文件体积 **6.41MB**（UTF-8 字节）。别再写成 2.25MB——那是 UTF-16 码元数，中文每字少算 2 字节。
 
-已知内容事实（不是切章错误）：源文件把《黑月之潮（上）》收了两版（`24175 龙族Ⅲ·黑月之潮（上）` 与
-`26703 正传：黑月之潮（上）`），所以该部 23 章里有 1–7 重号。将来做目录去重时拿它当样本。
+## 5. 已定案的规则（Ren 裁定过，不许自行改）
 
-## 5. 已知坑（每条都踩过，别再踩）
+- **进度码格式**：`RDR1-<v>-<chars>-<simhash8>-<titleSeqRoot8>-<chapterNum>-<chapterTitleHash8>-<offset>-<anchorHash8>-<deviceSeq>-<crc32>`
+  - 字符集 `A-Z0-9-`，十进制明文，整码 <400 字符（实测 68）
+  - **章号：`>=0` 写十进制、尾声/后记写 `E`、取不到写 `N`**（负数会撞 `-` 分隔符，这是硬规定）
+  - `titleSeqRoot` = 各章 `normalizeTitle()` 用 `\u0001` 连接后 crc32；`chapterTitleHash` = 本章归一化标题 crc32
+  - `anchorHash` = 光标前 40 字去空白标点后 crc32（**保留「去标点」，Ren 明确不改**）
+  - `deviceSeq` = **导出时 +1**（对齐 v3.1 `lastAckedSeq` 语义，Ren 批准的偏差）
+  - 校验失败一律明确报错，不静默错位；防倒退先比位置、默认取消
+- **分页定位口径**：同一字**落在当页**即可，**不要求页首**，**不许**在锚点强制断页（Miyazaki 拍板）
+- **双页断点 900px、栏间距 48px**（我定的，Ren 已报备接受）
+- 零依赖无构建（ES module）、Node + node:test、2 万字只作渲染阈值、目录保留全部母章
 
-1. **编码判定不能用「截断前 64KB + fatal 试解」**：64KB 边界会切在三字节汉字中间，必然误判成 GBK，整本乱码。必须整本严格试解。
-2. **目录页紧贴着正文首章**，只按「相邻标题行无正文就成串」会把每部首章一起吃掉。加判据：**正数章号回退即断串**（目录递增，正文重新从 1 数）。
-3. **标题会被上一句尾巴污染**（真书里是「组长第十章」），正则匹配不到，导致整章并入上一章、造出 8.8 万字的假巨章。修法：允许 1–4 字前缀（不含标点/数字/字母），剥离后按标题处理。
-4. **`node --test tests/` 在本机会 spawn EPERM**（沙箱不许开管道），必须 `node tests/split.test.js` 直接跑。
-5. **ES module 不能用 file:// 打开**，浏览器会拦跨源，必须走 `tools/serve.js`。
-6. **`D:\dsh\txt-reader` 的文件权限已损坏**：文件只给上一个会话的 AppContainer 身份写权限，当前身份（含 danger-full-access）都写不进、删不掉。ACL 修复脚本只修目录不修文件，解决不了。**新会话直接用 `D:\projects\txt-reader`**。
-7. **`D:\dsh` 现在是邮件专用工作区**（见 AGENTS.md），本项目在 `D:\projects\`。
-8. 修改已有文件、git push 需要 `danger-full-access`。
-9. **读写位置的探针与还原必须同一条线**：探针取点若落在段间距/尾部按钮/正文容器内边距上，`closest('[data-o]')` 为 null；此时**绝不能把位置存成 0**，否则下次重开直接跳章首。`readOffset()` 返回 null 时 `persist()` 必须放弃本次保存。
-10. **探针的 x 不能贴在段落文字左缘外侧**：首行有 2em 缩进，光标会歧义地吸到上一行末尾，每重开一次往前漂一行。取 `段落左缘 + 46px`（文字内部）。
-11. **自动化真机验证要先把浏览器窗口拉到前台**：标签页 `document.hidden === true` 时浏览器不派发 `requestAnimationFrame` 与 scroll 事件，所有"重开恢复"测量都会得出假的「回章首」结论。
-12. **通过 PowerShell 给 bsk 传含中文的 JS 会被按 GBK 重编码**，脚本直接语法错。注入脚本一律写成纯 ASCII（用 `String.fromCodePoint` 造中文）。
-13. **分页的坐标有两套**：`flow.getBoundingClientRect().left` 是**已平移**的（可能为负），算「第几列」必须用 `originLeft()`（= 当前 rect.left + 平移量）；而 `caretRangeFromPoint` 只吃**视口坐标**（= originLeft + 屏内列号 × 列步长）。混用会静默返回 0 或错一页。
-14. **改字号必须先取位置再改样式**：先改 CSS 变量再 `position()`，拿到的是新排版下标、旧页号算出的偏移，实测漂 3.5 万字。
-15. **bsk 守护进程在本机的沙箱 Job 里起不来**（`Job Object does not allow breakaway`），分页自检改用无头 Edge + `--dump-dom`（`tests/pager.selfcheck.html?ch=N`，结果写在 `document.title` 的 `SELFCHECK {...}` 里）。注意 `--dump-dom` 会在页面跑完前就转储，必须靠 `--virtual-time-budget` 给足时间，且每次换一个 `--user-data-dir`，否则实例互相顶掉。
+## 6. 已知坑（每条都踩过）
 
-## 6. 协作规则（三方）
+1. 编码判定不能「截断前 64KB 试解」，会切在汉字中间误判 GBK；必须整本严格试解。
+2. 目录页紧贴正文首章，只按「相邻无正文成串」会吃掉每部首章；加「正数章号回退即断串」。
+3. 标题会被上句尾巴污染（「组长第十章」），要允许 1–4 字前缀剥离。
+4. `node --test tests/` 在本机会 spawn EPERM，必须 `node tests/xxx.test.js` 直接跑。
+5. ES module 不能 `file://` 打开，必须走 `tools/serve.js`。
+6. `D:\dsh\txt-reader` 权限已损坏，**别碰**；项目在 `D:\projects\txt-reader`。
+7. 探针与还原必须同一条线；`readOffset()` 返回 null 时**放弃保存**，不能写 0（否则重开跳章首）。
+8. 探针 x 不能贴在文字左缘外侧（首行 2em 缩进会吸到上一行），取「段落左缘 + 46px」。
+9. 分页坐标两套：`flow.getBoundingClientRect().left` 已被平移（可能为负），算列号要用 `originLeft()`；`caretRangeFromPoint` 只吃视口坐标。
+10. 改字号必须先取位置再改样式（反过来漂 3.5 万字）。
+11. `.panel`（设置/目录）的 `z-index` 高于 `#hint` 时，提示会被面板整个盖住——所有反馈都要同时写进面板里的 `#cfgmsg`。
+12. Edge 的 `navigator.clipboard.writeText()` 可能既不 resolve 也不 reject，必须加超时（1.5s）+ `execCommand` 兜底。
+13. `#stage` 的 `overflow:hidden` 只裁到 **padding 边**，内边距会露出上一页尾巴；要另加无内边距的 `#view` 作裁剪盒。
+14. Wake Lock 失败多为页面无焦点或浏览器省电/效率模式；失败时要打出 `可见/焦点/安全上下文`。
+15. bsk 守护进程**必须从沙箱外启动**：`bsk daemon start --foreground` 作为后台作业、且 **danger-full-access**，否则守护进程继承受限令牌、建不了命名管道（客户端会 `access denied` 或 `IPC read timed out`）。守护进程起来后客户端同样要在沙箱外跑。
+16. 浏览器窗口在后台时 `document.hidden=true`，rAF 与滚动事件都不派发，测量会失真；必要时用 Win32 `SetForegroundWindow` 拉到前台。
+17. 给 bsk 传含中文的 JS 会被 PowerShell 按 GBK 重编码，脚本一律纯 ASCII（中文用 `String.fromCodePoint`）。
+18. 用 PowerShell 改写含中文的文件会让 UTF-8 变乱码（已酿过一次事故：`版本` → `鐗埰湰`）。**改文件用编辑器工具，或用 `[System.IO.File]::ReadAllText/WriteAllText` + UTF8 编码**。
+19. 本机代理在 `127.0.0.1:7890`（FlClash）；系统代理被关掉时浏览器直连 github 会超时。SMTP 直连 Gmail 被墙（DNS 也投毒），发信用 DSH 邮件插件（Gmail 正常）或 QQ SMTP 587 走 STARTTLS。
 
-- **Ren**：出方案、数据结构、验收清单；不碰本机。**dsh**：实现、调试、回传实测。**Miyazaki**：拍板 + 真机。
-- 每份报告必须三样：**提交号 + 方案版本 + 变更摘要**。
-- **数字变动必须交代原因**；Ren 会重算核验。写结论前先打印中间量。
-- 方案文档：`docs/方案v3.md`；修订与落实情况：`docs/v3.1落实情况-2026-12-02.md`、`docs/更正-超长章不是合并造成的-2026-12-02.md`、`docs/修复-重开位置偏移-2026-12-03.md`（含两条待 Ren 追认）。
-- 已定案：零依赖无构建（ES module）、Node + node:test、目录保持全部母章、2 万字只作渲染阈值、进度码字段十进制明文 + `-` 分隔 + crc32 8 位大写。
+## 7. 协作规则与通道
 
-## 7. 下一步（按优先级）
+- 角色：**Ren** 出方案/数据结构/验收；**dsh** 实现与实测；**Miyazaki** 拍板 + 真机。
+- 每份报告三样：**提交号 + 方案版本 + 变更摘要**；数字变动必须交代出处（Ren 会复算）。
+- **固定条款**：收到 Ren 的裁定/通知 → 先回「是否认同」；认同就立刻开工；不认同就**立刻停手**、发邮件说明不认同哪条与原因，等 Miyazaki 裁决；不许一味接受、不许「先干再说」。
+- 邮件：
+  - 发给 Ren：`muse-for-miyazaki@muse.ai`（**直接发这里，不要回 QQ**）。DSH 邮件插件（Gmail 账号）已验证可发。
+  - 备用：QQ `2232865878@qq.com` 走 `smtp.qq.com:587 + STARTTLS`（Ren 的方案包有时经 QQ 转来，正文有 `DSH-Key` 头）
+- 定时任务：曾建过「每 15 分钟全量扫描未读并按固定条款处理」（id `schedule-0e316540-…`），**当前是 paused**；要恢复用 `schedule_edit` 把 `active` 设回 true。
 
-1. **真机/真窗口验分页**：`node tools/serve.js 8099` → 桌面 Edge 开 http://127.0.0.1:8099/ ，验双页、翻页四种输入、改字号不跳；iPhone 侧等 0b 部署。
-2. **等 Ren 复核 v3.2 落实报告**（`docs/v3.2-落实-2026-12-03.md` 第七节三条待确认：双页断点 900px、改字号容差、方案文档码点表述）。
-3. **章末无缝**：需要全局字符偏移，属定位模型改动，先提 Ren 批。
-4. **阶段 3 导出整库**（origin 迁移唯一通道）+ **阶段 4a 进度码**（书指纹与数字编码方式待 Ren 给）。
-5. **阶段 0b 真机**：CloudBase 部署（需用户实名认证），四探针；部署当天回传日期给 Ren 设续期提醒。
-6. 目录去重（黑月之潮（上）两版重复）列为后续，Ren 已记为已知事实。
+## 8. 下一步（按优先级）
 
-## 8. 新会话开场白（复制这句）
+1. **等 Ren 批章末无缝**（`docs/章末无缝提案-2026-12-03.md` 三问：采不采纳 A、窗口 3 章够不够、标题是否强制不与上一章末页同页）。批了就按 A 落地并回传实测。
+2. **真机/真窗口验 0.6.2**：复制进度码（看面板顶部灰字）、粘贴跳转、回到上一个位置、常亮、整库导入导出、PWA 安装与离线、SW 更新。
+3. **0b CloudBase**：Miyazaki 实名后建环境部署，四探针，部署当天把日期回传 Ren 设续期提醒。
+4. 目录去重（《黑月之潮（上）》两版重复）。
 
-> 读 `D:\projects\txt-reader\HANDOFF.md`，按里面的"下一步"继续。项目是 TXT 阅读器，Ren 出方案、你实现、我拍板。
+## 9. 新会话开场白（复制这句）
+
+> 读 `D:\projects\txt-reader\HANDOFF.md`，按里面的「下一步」继续。项目是 TXT 阅读器，Ren 出方案、你实现、我拍板。规矩照第 7 节：认同就开工、不认同就停手发信等裁决。
