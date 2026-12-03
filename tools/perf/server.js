@@ -38,7 +38,7 @@ const server = createServer(async function (req, res) {
     let file, type;
     if (p === '/' || p === '/index.html') { file = join(HERE, 'index.html'); type = MIME['.html']; }
     else if (p === '/book.txt') { file = BOOK; type = MIME['.txt']; }
-    else if (p.startsWith('/src/')) { file = normalize(join(ROOT, p)); type = MIME['.js']; }
+    else if (p.startsWith('/src/') || p.startsWith('/tests/')) { file = normalize(join(ROOT, p)); type = MIME[extname(file)] || MIME['.js']; }
     else { file = normalize(join(HERE, p)); type = MIME[extname(file)] || 'application/octet-stream'; }
 
     const buf = await readFile(file);

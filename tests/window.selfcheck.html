@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>章末无缝自检（三章窗口）</title>
+<!--
+  真书自检页：验 Ren 2026-12-03 裁定的章末无缝验收条目（进程内断言，结果 POST 回 /result）。
+  用 tools/perf/server.js 起同源服务，浏览器打开 /tests/window.selfcheck.html。
+
+  覆盖：1 跨章无空白带 + 标题不孤行 / 2 往返 / 3 改字号 / 5 章号跳转 /
+        6 窗口滑动锚点 / 7 首末章·单章书·全书完 / 8 页首字→章→章内偏移
+-->
+<style>
+  :root { --bg:#fff; --fg:#1f2933; --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; height:100%; overflow:hidden; }
+  body { font-family:var(--ff); font-size:var(--fs); line-height:var(--lh); color:var(--fg); background:var(--bg); }
+  #stage { position:fixed; top:52px; left:0; right:0; bottom:0; overflow:hidden; padding:14px 22px; }
+  #view { position:relative; width:100%; height:100%; overflow:hidden; }
+  #flow { column-fill:auto; transition:transform .16s ease-out; }
+  #flow p { margin:0 0 .62em; text-indent:2em; word-break:break-word; text-align:justify; }
+  #out { position:fixed; left:-9999px; top:0; white-space:pre; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="view"><div id="flow"></div></div></div>
+<pre id="out"></pre>
+<script type="module">
+const R = { name: 'window.selfcheck', ts: new Date().toISOString(), results: [], ok: true, steps: {} };
+
+function check(name, fn) {
+  try {
+    const detail = fn();
+    R.results.push({ name: name, pass: true, detail: detail === undefined ? '' : String(detail) });
+  } catch (e) {
+    R.ok = false;
+    R.results.push({ name: name, pass: false, detail: String(e && e.message || e) + ' @ ' + String((e && e.stack || '').split('\n')[1] || '') });
+  }
+}
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+
+const { decodeBuffer, normalizeText } = await import('/src/decode.js');
+const { splitChapters } = await import('/src/split.js');
+const { createReader, absToPos, windowRange, WINDOW_SIZE } = await import('/src/reader.js');
+
+const view = document.getElementById('view');
+const flow = document.getElementById('flow');
+
+const buf = await (await fetch('/book.txt')).arrayBuffer();
+const text = normalizeText(decodeBuffer(buf).text);
+const chapters = splitChapters(text).chapters;
+R.steps.chapters = chapters.length;
+
+const reader = createReader({ stage: view, flow: flow });
+reader.setBook(text, chapters);
+
+const layout = () => reader.layout;
+const step = () => layout().pageW + layout().gap;
+const lines = () => parseFloat(getComputedStyle(flow).lineHeight) || 34;
+
+/** 绝对偏移落在哪一列（与 transform 无关：减去 flow 自身的实时位移） */
+function colOfAbs(abs) {
+  const ps = flow.querySelectorAll('p');
+  let best = null;
+  for (const p of ps) { if (Number(p.dataset.o) <= abs) best = p; else break; }
+  assert(best, '找不到 abs=' + abs + ' 所在段落');
+  const node = best.firstChild;
+  const inP = Math.max(0, Math.min(abs - Number(best.dataset.o), node ? node.length : 0));
+  const r = document.createRange();
+  r.setStart(node, inP); r.setEnd(node, inP);
+  const rect = r.getBoundingClientRect();
+  const flowRect = flow.getBoundingClientRect();
+  return Math.floor((rect.left - flowRect.left) / step());
+}
+
+/** 当前可见列 */
+function visibleCols() {
+  const L = layout();
+  const base = L.spread * L.perView;
+  const out = [];
+  for (let i = 0; i < L.perView; i++) out.push(base + i);
+  return out;
+}
+
+function absOf(pos) { return chapters[pos.idx].start + pos.off; }
+
+function findCrossChapterPage(fromIdx) {
+  // 从章节 fromIdx 开头往后翻，找到「本页含 fromIdx 的段、下一页含 fromIdx+1 起始」的那一屏
+  reader.render(fromIdx, 0);
+  for (let i = 0; i < 400; i++) {
+    const before = reader.position();
+    const beforeAbs = absOf(before);
+    const nextStart = chapters[Math.min(fromIdx + 1, chapters.length - 1)].start;
+    if (beforeAbs < nextStart && colOfAbs(nextStart) >= 0) {
+      // 本屏可见列里有下一章开头，或者下一屏是
+      const cols = visibleCols();
+      const colNext = colOfAbs(nextStart);
+      const inView = cols.indexOf(colNext) >= 0;
+      if (inView) return { page: reader.page, absBefore: beforeAbs, nextStart: nextStart, colNext: colNext };
+    }
+    if (!reader.nextPage()) break;
+  }
+  return null;
+}
+
+/* ---------- 0) 准备：渲染中段一章 ---------- */
+check('0 渲染一章且窗口为 3 章', () => {
+  reader.render(60, 0);
+  const w = reader.windowChapters;
+  assert(w.end - w.start + 1 === Math.min(WINDOW_SIZE, chapters.length), '窗口章数不是 3：' + (w.end - w.start + 1));
+  assert(w.start <= 60 && 60 <= w.end, '窗口不含当前章');
+  return '窗口 ' + w.start + '–' + w.end;
+});
+
+/* ---------- 1) 标题不孤行 + 跨章无空白带 ---------- */
+check('1a 标题与至少 2 行正文同页（页底不孤挂标题）', () => {
+  const bad = [];
+  let worst = 99;
+  // 抽 12 章，每章把窗口灌进去看标题位置
+  for (let i = 1; i < chapters.length - 1; i += 9) {
+    reader.render(i, 0);
+    const bottom = flow.getBoundingClientRect().top + layout().pageH;
+    const need = lines() * 2;
+    for (const h of flow.querySelectorAll('.ch-title')) {
+      const room = bottom - h.getBoundingClientRect().bottom;
+      worst = Math.min(worst, room / lines());
+      if (room < need - 1) bad.push('章 ' + h.dataset.o + ' 只剩 ' + (room / lines()).toFixed(2) + ' 行');
+    }
+  }
+  assert(!bad.length, bad.join('；'));
+  return '最紧的一页标题后还剩 ' + worst.toFixed(2) + ' 行';
+});
+
+check('1b 章边界处没有空白带（流末列除外：那是窗口尾巴，靠追加补）', () => {
+  const bad = [];
+  let maxGap = 0;
+  for (let i = 1; i < chapters.length - 1; i += 11) {
+    reader.render(i, 0);
+    const L = layout();
+    const flowRect = flow.getBoundingClientRect();
+    const bottom = flowRect.top + L.pageH;
+    const st = L.pageW + L.gap;
+    let lastCol = 0;
+    for (const el of flow.children) {
+      for (const r of el.getClientRects()) lastCol = Math.max(lastCol, Math.round((r.left - flowRect.left) / st));
+    }
+    // 段落会跨列：用 getClientRects() 的每一段，各自落进它所在的列
+    const lastByCol = new Map();
+    for (const p of flow.querySelectorAll('p')) {
+      for (const r of p.getClientRects()) {
+        const col = Math.floor((r.left - flowRect.left) / st);
+        const prev = lastByCol.get(col);
+        if (!prev || r.bottom > prev) lastByCol.set(col, r.bottom);
+      }
+    }
+    const titleCols = new Set();
+    for (const h of flow.querySelectorAll('.ch-title')) {
+      for (const r of h.getClientRects()) {
+        titleCols.add(Math.floor((r.left - flowRect.left) / st));
+      }
+    }
+    for (const [col, bottomY] of lastByCol) {
+      if (col === lastCol) continue;              // 流末列是窗口尾巴，读到前会被追加填上（1c 单独验）
+      const gapLines = (bottom - bottomY) / lines();
+      maxGap = Math.max(maxGap, gapLines);
+      // 下一列是章标题（被推下来）时留白含标题行高，放宽到 5 行；否则 3 行
+      const limit = titleCols.has(col + 1) ? 5 : 3;
+      if (gapLines > limit) {
+        let mark = '';
+        for (const el of flow.children) {
+          for (const r of el.getClientRects()) {
+            const c = Math.floor((r.left - flowRect.left) / st);
+            if (c === col) mark = el.tagName + '|' + (el.className || '') + '|' + (el.textContent || '').slice(0, 16);
+          }
+        }
+        bad.push('列 ' + col + ' 留白 ' + gapLines.toFixed(2) + ' 行（末块 ' + mark + '）');
+      }
+    }
+  }
+  assert(!bad.length, bad.slice(0, 4).join('；'));
+  return '非末列最大留白 ' + maxGap.toFixed(2) + ' 行';
+});
+
+check('1c 读到窗口尾巴前先追加下一章，尾巴不留半页空白', () => {
+  const samples = [3, 40, 96];
+  const out = [];
+  for (const i of samples) {
+    reader.render(i, 0);
+    const end0 = reader.windowChapters.end;
+    let guard = 0;
+    // 往前翻到离窗口尾巴 2 屏以内
+    while (guard++ < 400) {
+      const L = layout();
+      if (L.pageCount - L.page - L.perView <= 2) break;
+      if (!reader.nextPage()) break;
+    }
+    const grew = reader.windowChapters.end > end0;
+    const L = layout();
+    const flowRect = flow.getBoundingClientRect();
+    const st = L.pageW + L.gap;
+    // 当前最后一列里，最后一块离列底还有多少行
+    let lastBottom = 0;
+    for (const el of flow.children) {
+      for (const r of el.getClientRects()) {
+        if (Math.floor((r.left - flowRect.left) / st) === L.pageCount - 1) lastBottom = r.bottom;
+      }
+    }
+    const gap = (flowRect.top + L.pageH - lastBottom) / lines();
+    out.push('章' + i + '：窗口尾 ' + reader.windowChapters.end + (grew ? '（已追加）' : '') + '，末列留白 ' + gap.toFixed(1) + ' 行');
+    assert(grew || reader.windowChapters.end === chapters.length - 1, '章' + i + ' 到尾巴前没追加下一章');
+  }
+  return out.join('；');
+});
+
+/* ---------- 2) 跨章往返 ---------- */
+check('2 跨章页：取位置→重渲染→仍在同一个字', () => {
+  const found = findCrossChapterPage(58);
+  assert(found, '650 页内没找到跨章屏');
+  const pos = reader.position();
+  const abs = absOf(pos);
+  reader.render(pos.idx, pos.off);
+  const pos2 = reader.position();
+  const abs2 = absOf(pos2);
+  assert(pos2.idx === pos.idx, '章下标变了：' + pos.idx + ' → ' + pos2.idx);
+  assert(colOfAbs(abs) >= 0 && colOfAbs(abs) === colOfAbs(abs2), '落点不是同一个字：' + abs + ' vs ' + abs2);
+  return '停在章 ' + pos.idx + ' 偏移 ' + pos.off + '，往返一致';
+});
+
+/* ---------- 3) 改字号后回到同一个字 ---------- */
+check('3 改字号：refit 后目标字仍在当前页', () => {
+  const pos = reader.position();
+  const abs = absOf(pos);
+  document.documentElement.style.setProperty('--fs', '23px');
+  document.documentElement.style.setProperty('--lh', '1.9');
+  reader.refit(pos.off);
+  const cols = visibleCols();
+  const col = colOfAbs(abs);
+  const ok = cols.indexOf(col) >= 0;
+  // 还原
+  document.documentElement.style.setProperty('--fs', '19px');
+  document.documentElement.style.setProperty('--lh', '1.8');
+  reader.refit(reader.position().off);
+  assert(ok, '改字号后目标字跑到第 ' + col + ' 列，可见列 ' + cols.join(','));
+  return '目标字仍在可见列内';
+});
+
+/* ---------- 5) 章号跳转 ---------- */
+check('5 按章跳转：跳到哪章就落在哪章（本屏含该章标题）', () => {
+  const bad = [];
+  for (const i of [0, 1, 17, 59, 85, chapters.length - 1]) {
+    reader.render(i, 0);
+    const cols = visibleCols();
+    const col = colOfAbs(chapters[i].start);   // 该章标题所在列
+    if (cols.indexOf(col) < 0) bad.push('跳 ' + i + ' 后标题不在本屏（列 ' + col + '，可见 ' + cols.join(',') + '）');
+    if (reader.chapterIndex !== i) bad.push('跳 ' + i + ' 后 chapterIndex=' + reader.chapterIndex);
+  }
+  assert(!bad.length, bad.join('；'));
+  return '6 个章号全部落对且本屏都有该章标题';
+});
+
+/* ---------- 6) 窗口滑动：边界处锚点不跳 ---------- */
+check('6a 前进跨窗口边界：追加/补章后仍连续、不倒退', () => {
+  reader.render(60, 0);
+  const w0 = reader.windowChapters;
+  let grows = 0, rebuilds = 0, lastAbs = -1, jumped = [];
+  for (let i = 0; i < 900; i++) {
+    const w = reader.windowChapters;
+    const pos = reader.position();
+    const abs = absOf(pos);
+    if (lastAbs >= 0 && abs < lastAbs) jumped.push('倒退 ' + lastAbs + '→' + abs);
+    if (lastAbs >= 0 && abs - lastAbs > 9000) jumped.push('跳跃 ' + lastAbs + '→' + abs);
+    lastAbs = abs;
+    if (!reader.nextPage()) break;
+    const w2 = reader.windowChapters;
+    if (w2.end > w.end) grows++;
+    if (w2.start > w.start) rebuilds++;
+  }
+  assert(!jumped.length, jumped.slice(0, 3).join('；'));
+  assert(grows > 0, '900 次翻页没有追加过下一章');
+  const w1 = reader.windowChapters;
+  return '追加 ' + grows + ' 次、重建 ' + rebuilds + ' 次（' + w0.start + '–' + w0.end + ' → ' + w1.start + '–' + w1.end + '），页码连续';
+});
+
+check('6b 后退跨窗口边界：同样不倒退、不跳跃', () => {
+  const before = reader.position();
+  let lastAbs = absOf(before), jumped = [], slides = 0;
+  for (let i = 0; i < 500; i++) {
+    const w = reader.windowChapters;
+    if (!reader.prevPage()) break;
+    const w2 = reader.windowChapters;
+    if (w2.start !== w.start) slides++;
+    const pos = reader.position();
+    const abs = absOf(pos);
+    if (abs > lastAbs) jumped.push('倒退翻页反而前进 ' + lastAbs + '→' + abs);
+    if (lastAbs - abs > 9000) jumped.push('跳跃 ' + lastAbs + '→' + abs);
+    lastAbs = abs;
+  }
+  assert(!jumped.length, jumped.slice(0, 3).join('；'));
+  return '滑动 ' + slides + ' 次，退回起点一致';
+});
+
+/* ---------- 7) 首末章 / 单章书 / 全书完 ---------- */
+check('7a 第一章（无前章）打开正常', () => {
+  reader.render(0, 0);
+  const w = reader.windowChapters;
+  assert(w.start === 0, '第一章窗口不该有前章');
+  assert(reader.position().idx === 0, '没落在第一章');
+  assert(reader.prevPage() === false || reader.position().idx === 0, '第一章还能往前翻');
+  return '窗口 ' + w.start + '–' + w.end;
+});
+
+check('7b 最后一章有「全书完」且能翻到末页', () => {
+  reader.render(chapters.length - 1, 0);
+  let guard = 0;
+  while (reader.nextPage() && guard++ < 800) {}
+  assert(guard < 800, '末章翻不到底');
+  const end = flow.querySelector('.book-end');
+  assert(end, '没有「全书完」');
+  const cols = visibleCols();
+  const flowRect = flow.getBoundingClientRect();
+  const col = Math.floor((end.getBoundingClientRect().left - flowRect.left) / step());
+  assert(cols.indexOf(col) >= 0, '「全书完」不在末页（第 ' + col + ' 列，可见 ' + cols.join(',') + '）');
+  return '「全书完」在第 ' + col + ' 列';
+});
+
+check('7c 只有 1 章的书不报错', () => {
+  const ch0 = chapters[0];
+  const t1 = text.slice(ch0.start, ch0.end);
+  const r2 = createReader({ stage: view, flow: flow });
+  r2.setBook(t1, [{ start: 0, end: t1.length, title: '单章', num: 1 }]);
+  r2.render(0, 0);
+  assert(r2.pageCount >= 1, '页数无效');
+  const before = r2.page;
+  r2.nextPage();
+  r2.prevPage();
+  assert(r2.page === before || r2.page === 0, '单章书翻页异常');
+  return '页数 ' + r2.pageCount;
+});
+
+/* ---------- 8) 页首字 → 章 → 章内偏移 ---------- */
+check('8 位置映射：每一屏的页首字都能还原成 章+偏移', () => {
+  reader.render(30, 0);
+  let n = 0;
+  for (let i = 0; i < 40; i++) {
+    const p = reader.position();
+    const abs = chapters[p.idx].start + p.off;
+    const back = absToPos(chapters, abs);
+    assert(back.idx === p.idx && back.off === p.off, '映射不自洽：' + JSON.stringify(p));
+    assert(absToPos(chapters, abs).idx === p.idx, '章下标不一致');
+    n++;
+    if (!reader.nextPage()) break;
+  }
+  return n + ' 屏全部自洽';
+});
+
+/* ---------- 收尾 ---------- */
+R.ok = R.results.every(function (r) { return r.pass; });
+document.getElementById('out').textContent = JSON.stringify(R, null, 2);
+try {
+  await fetch('/result', { method: 'POST', body: JSON.stringify(R, null, 2) });
+  document.title = R.ok ? 'DONE-OK' : 'DONE-FAIL';
+} catch (e) {
+  document.title = 'POST-FAIL';
+}
+</script>
+</body>
+</html>

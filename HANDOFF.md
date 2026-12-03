@@ -1,6 +1,6 @@
 # 交接单（新会话从这里开始读）
 
-> 最后更新：2026-12-03 16:45，最新代码提交 `f4ebbf7`（其后只有本文件与文档的改动），应用版本 **0.6.2**
+> 最后更新：2026-12-03 16:45，最新代码提交 `f4ebbf7`（其后只有本文件与文档的改动），应用版本 **0.7.0**
 > 这份文件存在的唯一目的：让一个**没有任何上下文的新会话**在五分钟内接手本项目。
 
 ---
@@ -47,7 +47,7 @@ git push ssh://git@ssh.github.com:443/YloveXll/txt-reader.git main
 index.html           仓库根，跳转页（Pages 短网址靠它）
 app/index.html       阅读器界面（ES module，必须走 http/https，不能 file://）
 src/split.js         切章：脏标题、目录页判据（runMax 断串）、卷名与标题归一化
-src/reader.js        分页引擎：多列排版、偏移↔页、nextPage/prevPage、refit/setLayout
+src/reader.js        分页引擎：三章窗口连续排版（章末无缝）、偏移↔页、nextPage/prevPage、refit/setLayout
 src/decode.js        编码判定：整本严格 utf-8 → 失败才 gb18030
 src/store.js         IndexedDB：book / pos / cfg / snaps
 src/backup.js        导出整库 / 导入整库（schema 校验，纯函数）
@@ -59,8 +59,8 @@ icon-180.png / icon-512.png
 tools/serve.js       本地静态服务器（含 .webmanifest MIME）
 tools/diag-split.js  全书诊断（读 argv[2] / BOOK_PATH）
 tools/perf/          首屏排版耗时测量台（server.js + index.html，见 docs/性能基线-大章首屏-2026-12-03.md）
-tests/*.test.js      四套单测（node:test）
-tests/*.selfcheck.html  真书自检页：pager（分页往返）/ backup（整库往返）/ pwa（manifest+SW）
+tests/*.test.js      五套单测（node:test，59 条）
+tests/*.selfcheck.html  真书自检页：pager（分页往返）/ window（章末无缝 13 项）/ backup（整库往返）/ pwa（manifest+SW）
 dev/index.html       早期单文件原型，旧切章逻辑，仅参考
 docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a 提案、章末无缝提案、评审存档
 ```
@@ -76,12 +76,12 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 - **阶段 4a 进度码**：`src/rdcode.js` + 设置页「复制/粘贴进度码」；格式见第 5 节
 - **PWA**：manifest + SW + 图标 + 更新提示条（前台只提示，转后台才自动 reload）
 - **公网部署**：GitHub Pages（Source = `main` / `(root)`，加 `.nojekyll` 关掉 Jekyll，根 `index.html` 做跳转）
-- 测试 **49 条全绿**；整库真书体积 **6,718,184 字节 = 6.41MB**
+- **章末无缝（方案 A）已落地**（0.7.0，Ren 2026-12-03 裁定）：三章窗口连续排版 + 读到尾巴前追加下一章（不重排已排好的列）+ 标题 2 行规则 + 全书完；详见 docs/章末无缝-落实-2026-12-03.md`n- 测试 **59 条全绿**（新增 reader-map 10 条）；整库真书体积 **6,718,184 字节 = 6.41MB**
 - **首屏排版耗时基线**（2026-12-03，`tools/perf/`，详见 `docs/性能基线-大章首屏-2026-12-03.md`）：最长章 63,899 字首屏 **171–188ms**（冷、一次性），同章再排 14–17ms；三章窗口 11.8–13.4 万字一次排版 **32–53ms**；JS 堆 13.9MB；整本 fetch 13–34ms + decode 19–23ms + 切章 13–25ms
 
 **未完成**
 
-- **章末无缝**：方案里没定义，Ren 要求先交提案；提案已交（`docs/章末无缝提案-2026-12-03.md`，方案 A 三章窗口式连续排版），2026-12-03 16:24 已去信请裁三问，**等 Ren 批**后才能动 `reader.js`
+- **页码语义待定**：`onPages` 的 total 现在是当前窗口页数（会随追加变大），Ren 要在「本章页码」和「不显示总数」里挑一个；改法见 `docs/章末无缝-落实-2026-12-03.md` §五
 - **CloudBase 主入口**：需 Miyazaki 实名认证；方案 v3 规定它才是冻结主入口，Pages 只是演练入口
 - **真机验证**：iPhone 侧排版/触摸/PWA 安装/SW 更新策略都还没验（大章首屏耗时已在桌面 headless 测出基线，见 §3；iPhone 真机数字仍缺）
 - 目录去重（《黑月之潮（上）》源文件收了两版，1–7 重号）列为后续
@@ -150,8 +150,8 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 
 ## 8. 下一步（按优先级）
 
-1. **等 Ren 批章末无缝**（`docs/章末无缝提案-2026-12-03.md` 三问：采不采纳 A、窗口 3 章够不够、标题是否强制不与上一章末页同页）。2026-12-03 16:24 已发信（附 4a 裁定「认同」回执 + 首屏耗时基线，用来回答第 2 问）。批了就按 A 落地 reader.js 并回传实测。
-2. **真机剩余项**：iPhone 侧（排版/触摸翻页/PWA 安装/离线/SW 更新）。大章首屏耗时已有桌面 headless 基线（§3、`docs/性能基线-大章首屏-2026-12-03.md`），iPhone 真机数字待补。桌面 Edge 真窗口那批（分页输入、改字号、进度码、回到上一个位置、常亮诊断）已验完。
+1. **等 Ren 复验章末无缝（0.7.0）**：他对 2026-12-03 那份裁定已全部落地（`docs/章末无缝-落实-2026-12-03.md`），等逐条勾验 8 条验收；给错误编号就按编号修。**页码语义**（`onPages` 的 total = 当前窗口页数）要他挑 A/B 方案后才能动 `app/index.html`。
+2. **真机剩余项**：iPhone 侧（排版/触摸翻页/PWA 安装/离线/SW 更新）+ 章末无缝的真机观感（跨章翻页有没有跳、标题有没有孤行）。大章首屏耗时已有桌面 headless 基线（§3、`docs/性能基线-大章首屏-2026-12-03.md`），iPhone 真机数字待补。桌面 Edge 真窗口那批（分页输入、改字号、进度码、回到上一个位置、常亮诊断）已验完。
 3. **0b CloudBase**：Miyazaki 实名后建环境部署，四探针，部署当天把日期回传 Ren 设续期提醒。
 4. 目录去重（《黑月之潮（上）》两版重复）。
 
