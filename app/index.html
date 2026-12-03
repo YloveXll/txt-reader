@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>璇讳功</title>
+<title>读书</title>
 <style>
   :root { --bg:#ffffff; --fg:#1f2933; --dim:#8b95a1; --line:#e3e8ee;
           --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; --bar:rgba(255,255,255,.92); }
@@ -14,11 +14,9 @@
   body { font-family:var(--ff); font-size:var(--fs); line-height:var(--lh);
          touch-action:pan-y; -webkit-text-size-adjust:100%; user-select:none;
          -webkit-touch-callout:none; }
-  /* 鍒嗛〉鑸炲彴锛氬浐瀹氶珮搴︺€佷笉婊氬姩锛涘灞忓弻椤点€佺獎灞忓崟椤电敱鑴氭湰绠椼€?     娉ㄦ剰锛?stage 鐨?padding 涓嶅弬涓庤鍓紝overflow:hidden 鍙鍒?padding 杈癸紝
-     鎵€浠ョ湡姝ｈ鍓殑鏄唴灞?#view锛堟棤鍐呰竟璺濓級锛屽惁鍒欏唴杈硅窛閲屼細婕忓嚭涓婁竴椤垫湯灏剧殑瀛椼€?*/
+  /* 分页舞台：固定高度、不滚动；宽屏双页、窄屏单页由脚本算 */
   #stage { position:fixed; top:52px; left:0; right:0; bottom:0; overflow:hidden;
            padding:14px 22px calc(14px + env(safe-area-inset-bottom)) 22px; }
-  #view { position:relative; width:100%; height:100%; overflow:hidden; }
   #flow { column-fill:auto; will-change:transform; transition:transform .16s ease-out; }
   #flow p { margin:0 0 .62em; text-indent:2em; word-break:break-word; text-align:justify; }
   #bar { position:fixed; top:0; left:0; right:0; height:52px; z-index:20; display:flex;
@@ -60,37 +58,37 @@
 <body>
 
 <div id="bar" hidden>
-  <button id="btnToc">鐩綍</button>
-  <div id="ttl">鈥?/div>
+  <button id="btnToc">目录</button>
+  <div id="ttl">—</div>
   <span id="pgs"></span>
-  <button id="btnCfg">璁剧疆</button>
+  <button id="btnCfg">设置</button>
 </div>
 
-<div id="stage" hidden><div id="view"><div id="flow"></div></div></div>
+<div id="stage" hidden><div id="flow"></div></div>
 
 <div id="drop">
-  <h1>閫変竴涓?TXT 鏂囦欢寮€濮?/h1>
-  <p>鏂囦欢鍙湪鏈湴娴忚鍣ㄩ噷澶勭悊锛屼笉浼氫笂浼犮€?/p>
-  <label class="btn" for="file">閫夋嫨 TXT</label>
+  <h1>选一个 TXT 文件开始</h1>
+  <p>文件只在本地浏览器里处理，不会上传。</p>
+  <label class="btn" for="file">选择 TXT</label>
   <input id="file" type="file" accept=".txt,text/plain" hidden>
 </div>
 
 <div class="panel" id="toc">
-  <header><button data-close="toc">鍏抽棴</button><span style="flex:1"></span><span id="tocinfo"></span></header>
+  <header><button data-close="toc">关闭</button><span style="flex:1"></span><span id="tocinfo"></span></header>
   <div class="body" id="tocbody"></div>
 </div>
 
 <div class="panel" id="cfg">
-  <header><button data-close="cfg">鍏抽棴</button><span style="flex:1"></span></header>
+  <header><button data-close="cfg">关闭</button><span style="flex:1"></span></header>
   <div class="body">
-    <div class="row"><span>瀛楀彿</span><input id="fs" type="range" min="14" max="28" step="1"><span class="val" id="fsv"></span></div>
-    <div class="row"><span>琛岃窛</span><input id="lh" type="range" min="1.3" max="2.2" step="0.1"><span class="val" id="lhv"></span></div>
-    <div class="row"><span>瀛椾綋</span><div class="seg" id="font">
-      <button data-f="song">瀹嬩綋</button><button data-f="hei">榛戜綋</button><button data-f="kai">妤蜂綋</button></div></div>
-    <div class="row"><span>鑳屾櫙</span><div class="seg" id="theme">
-      <button data-t="day">鐧藉ぉ</button><button data-t="night">榛戝</button><button data-t="eye">鎶ょ溂</button></div></div>
-    <div class="row"><span>鏁版嵁</span><div class="seg"><button id="btnReload">閲嶆柊閫変功</button></div></div>
-    <div class="row"><span>鐗堟湰</span><span id="ver" style="width:auto;color:var(--fg)">0.3.1</span></div>
+    <div class="row"><span>字号</span><input id="fs" type="range" min="14" max="28" step="1"><span class="val" id="fsv"></span></div>
+    <div class="row"><span>行距</span><input id="lh" type="range" min="1.3" max="2.2" step="0.1"><span class="val" id="lhv"></span></div>
+    <div class="row"><span>字体</span><div class="seg" id="font">
+      <button data-f="song">宋体</button><button data-f="hei">黑体</button><button data-f="kai">楷体</button></div></div>
+    <div class="row"><span>背景</span><div class="seg" id="theme">
+      <button data-t="day">白天</button><button data-t="night">黑夜</button><button data-t="eye">护眼</button></div></div>
+    <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.3.1</span></div>
   </div>
 </div>
 
@@ -109,26 +107,26 @@ let resizeTimer = null;
 let wheelAt = 0;
 
 const stage = document.getElementById('stage');
-const view = document.getElementById('view');
 const flow = document.getElementById('flow');
 
 const reader = createReader({
-  stage: view,
+  stage: stage,
   flow: flow,
   onTitle: function (ch, i, total) {
     document.getElementById('ttl').textContent =
-      (ch.vol ? ch.vol + ' 路 ' : '') + ch.title + '  (' + (i + 1) + '/' + total + ')';
+      (ch.vol ? ch.vol + ' · ' : '') + ch.title + '  (' + (i + 1) + '/' + total + ')';
   },
   onPages: function (p, total) {
-    // 鍙岄〉鏃舵樉绀哄綋鍓嶉〉鍖洪棿锛?3鈥?4/52
+    // 双页时显示当前页区间：13–14/52
     const per = reader.pagesPerView || 1;
     const a = p + 1, b = Math.min(p + per, total);
-    document.getElementById('pgs').textContent = (per > 1 && b > a ? a + '鈥? + b : String(a)) + '/' + total;
+    document.getElementById('pgs').textContent = (per > 1 && b > a ? a + '–' + b : String(a)) + '/' + total;
   }
 });
 
 function applyCfg() {
-  // 鏀规牱寮忓墠鍏堣浣忓綋鍓嶄綅缃細鍒嗛〉寮曟搸闈犺繖涓瓧绗﹀亸绉诲洖鍒板悓涓€鍙ワ紙鏉?锛?  const keep = book ? reader.position().off : 0;
+  // 改样式前先记住当前位置：分页引擎靠这个字符偏移回到同一句（条2）
+  const keep = book ? reader.position().off : 0;
   const r = document.documentElement.style;
   r.setProperty('--fs', cfg.fs + 'px');
   r.setProperty('--lh', String(cfg.lh));
@@ -146,7 +144,7 @@ function applyCfg() {
     });
   });
   saveConfig(cfg).catch(function () {});
-  // 鏉?锛氭敼鎺掔増鍚庢寜瀛楃閲嶆柊鍒嗛〉锛屽洖鍒板悓涓€涓瓧锛堜笉璺筹級
+  // 条2：改排版后按字符重新分页，回到同一个字（不跳）
   if (book) reader.refit(keep);
 }
 
@@ -155,17 +153,18 @@ function buildToc() {
   body.textContent = '';
   let curVol = null, box = null;
   book.chapters.forEach(function (c, i) {
-    const volName = c.vol || '鏈垎閮?;
+    const volName = c.vol || '未分部';
     if (volName !== curVol) {
       curVol = volName;
       const h = document.createElement('div');
       h.className = 'vol';
-      h.textContent = volName + '  (' + book.chapters.filter(function (x) { return (x.vol || '鏈垎閮?) === volName; }).length + ' 绔?';
+      h.textContent = volName + '  (' + book.chapters.filter(function (x) { return (x.vol || '未分部') === volName; }).length + ' 章)';
       body.appendChild(h);
       box = document.createElement('div');
       box.style.display = 'none';
       body.appendChild(box);
-      const myBox = box;   // 蹇呴』鎹曡幏褰撲笅杩欎釜 box锛屽惁鍒欐墍鏈夋爣棰橀兘浣滅敤鍒版渶鍚庝竴涓?      h.addEventListener('click', function () {
+      const myBox = box;   // 必须捕获当下这个 box，否则所有标题都作用到最后一个
+      h.addEventListener('click', function () {
         myBox.style.display = myBox.style.display === 'none' ? '' : 'none';
       });
       if (i === reader.chapterIndex) myBox.style.display = '';
@@ -180,7 +179,7 @@ function buildToc() {
     });
     box.appendChild(d);
   });
-  document.getElementById('tocinfo').textContent = book.chapters.length + ' 绔?;
+  document.getElementById('tocinfo').textContent = book.chapters.length + ' 章';
 }
 
 function go(i, off) {
@@ -200,7 +199,8 @@ function persist() {
   if (!book) return;
   const p = reader.position();
   if (p.off === null || p.off === undefined) return;
-  // v3.2 鏉?锛氭湰鐗堣捣鍋忕Щ涓€寰嬪啓 "char"锛堣棣栧瓧鍋忕Щ锛孶TF-16 鐮佸厓锛?  savePosition({ chapterIndex: p.idx, offset: p.off, offsetGranularity: 'char', at: Date.now() }).catch(function () {});
+  // v3.2 条7：本版起偏移一律写 "char"（行首字偏移，UTF-16 码元）
+  savePosition({ chapterIndex: p.idx, offset: p.off, offsetGranularity: 'char', at: Date.now() }).catch(function () {});
 }
 
 function openBook(name, text, encoding, chapters, pos) {
@@ -259,7 +259,7 @@ document.getElementById('btnReload').addEventListener('click', function () {
   document.getElementById('drop').style.display = '';
 });
 
-/* ---------- 缈婚〉杈撳叆锛氬叏閮ㄦ敹鏁涘埌 nextPage / prevPage锛坴3.2 鏉?锛?---------- */
+/* ---------- 翻页输入：全部收敛到 nextPage / prevPage（v3.2 条4） ---------- */
 
 function turn(fn) {
   if (!book) return;
@@ -267,7 +267,7 @@ function turn(fn) {
 }
 
 stage.addEventListener('click', function (e) {
-  const r = view.getBoundingClientRect();
+  const r = stage.getBoundingClientRect();
   const x = e.clientX - r.left;
   if (x > r.width * 2 / 3) turn(reader.nextPage);
   else if (x < r.width / 3) turn(reader.prevPage);
@@ -318,7 +318,7 @@ document.addEventListener('visibilitychange', function () {
   const b = await loadBook().catch(function () { return null; });
   if (b && b.text && b.chapters && b.chapters.length) {
     const pos = await loadPosition().catch(function () { return null; });
-    // v3.2 鏉?锛氭病鏈?offsetGranularity 鐨勬棫瀛樻。涓€寰嬫寜 "para"锛堟钀借捣鐐癸級瑙ｉ噴
+    // v3.2 条7：没有 offsetGranularity 的旧存档一律按 "para"（段落起点）解释
     if (pos) pos.offsetGranularity = pos.offsetGranularity || 'para';
     openBook(b.name, b.text, b.encoding, b.chapters, pos);
   }
