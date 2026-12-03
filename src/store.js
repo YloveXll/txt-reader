@@ -62,6 +62,8 @@ export function kvDel(key) {
 const KEY_BOOK = 'book.v3';
 const KEY_POS = 'pos.v3';
 const KEY_CFG = 'cfg.v3';
+/** 最近几条位置快照（v3 A10）：防粘错进度码 / 手滑跳章首 */
+const KEY_SNAPS = 'snaps.v3';
 
 export function saveBook(book) { return kvSet(KEY_BOOK, book); }
 export function loadBook() { return kvGet(KEY_BOOK); }
@@ -72,3 +74,6 @@ export function loadPosition() { return kvGet(KEY_POS); }
 
 export function saveConfig(cfg) { return kvSet(KEY_CFG, cfg); }
 export function loadConfig() { return kvGet(KEY_CFG); }
+
+export function saveSnaps(list) { return kvSet(KEY_SNAPS, list); }
+export function loadSnaps() { return kvGet(KEY_SNAPS); }

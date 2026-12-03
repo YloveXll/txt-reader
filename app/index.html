@@ -92,8 +92,13 @@
       <button data-t="day">白天</button><button data-t="night">黑夜</button><button data-t="eye">护眼</button></div></div>
     <div class="row"><span>整库</span><div class="seg">
       <button id="btnExport">导出整库</button><button id="btnImport">导入整库</button></div></div>
+    <div class="row"><span>位置</span><div class="seg">
+      <button id="btnBack">回到上一个位置</button></div><span class="val" id="backs"></span></div>
+    <div class="row"><span>常亮</span><div class="seg">
+      <button id="btnWake">开</button></div><span class="val" id="wakes"></span></div>
+    <div class="row"><span>数据保护</span><span id="persist" style="width:auto;color:var(--fg)">—</span></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.4.0</span></div>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.5.0</span></div>
   </div>
 </div>
 
@@ -105,10 +110,11 @@
 import { splitChapters } from '../src/split.js';
 import { createReader, FONT_STACKS } from '../src/reader.js';
 import { decodeBuffer, normalizeText } from '../src/decode.js';
-import { saveBook, loadBook, savePosition, loadPosition, saveConfig, loadConfig, dropBook } from '../src/store.js';
+import { saveBook, loadBook, savePosition, loadPosition, saveConfig, loadConfig, dropBook, saveSnaps, loadSnaps } from '../src/store.js';
 import { buildBackup, parseBackup } from '../src/backup.js';
+import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -210,8 +216,92 @@ function persist() {
   if (!book) return;
   const p = reader.position();
   if (p.off === null || p.off === undefined) return;
+  const rec = { chapterIndex: p.idx, offset: p.off, offsetGranularity: 'char', at: Date.now() };
   // v3.2 条7：本版起偏移一律写 "char"（行首字偏移，UTF-16 码元）
-  savePosition({ chapterIndex: p.idx, offset: p.off, offsetGranularity: 'char', at: Date.now() }).catch(function () {});
+  savePosition(rec).catch(function () {});
+  rememberSnap(rec);
+}
+
+/* ---------- 最近 5 条位置快照（v3 A10，规则在 src/snaps.js） ---------- */
+let snaps = [];
+
+function rememberSnap(rec) {
+  const next = pushSnap(snaps, rec);
+  const changed = next.length !== snaps.length || !snaps[0] || next[0].at !== snaps[0].at;
+  if (!changed) return;
+  snaps = next;
+  saveSnaps(snaps).catch(function () {});
+  refreshBackButton();
+}
+
+function refreshBackButton() {
+  const prev = prevSnap(snaps);          // snaps[0] 是当前位置
+  const btn = document.getElementById('btnBack');
+  const lab = document.getElementById('backs');
+  btn.disabled = !prev;
+  lab.textContent = prev ? snapLabel(prev) : '（还没有更早的位置）';
+}
+
+document.getElementById('btnBack').addEventListener('click', function () {
+  const prev = prevSnap(snaps);
+  if (!prev || !book) return;
+  go(prev.chapterIndex, prev.offset);
+  hint('已回到 ' + snapLabel(prev));
+});
+
+/* ---------- 常亮（v3 G1：Wake Lock，手势触发 + 切回前台重获） ---------- */
+let wakeLock = null;
+let wakeWanted = false;
+
+function setWakeLabel(text) {
+  const btn = document.getElementById('btnWake');
+  const lab = document.getElementById('wakes');
+  btn.textContent = wakeWanted ? '关' : '开';
+  btn.classList.toggle('on', wakeWanted);
+  lab.textContent = text;
+}
+
+async function acquireWake() {
+  if (!('wakeLock' in navigator)) { wakeWanted = false; setWakeLabel('此浏览器不支持'); return; }
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', function () {
+      wakeLock = null;
+      if (wakeWanted) setWakeLabel('已释放，切回前台会自动重获');
+    });
+    setWakeLabel('已开启');
+  } catch (e) {
+    wakeWanted = false;
+    setWakeLabel('开启失败：' + (e && e.name ? e.name : '未知'));
+  }
+}
+
+function releaseWake() {
+  wakeWanted = false;
+  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  setWakeLabel('已关闭');
+}
+
+document.getElementById('btnWake').addEventListener('click', function () {
+  if (wakeWanted) releaseWake();
+  else { wakeWanted = true; acquireWake(); }
+});
+
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && wakeWanted && !wakeLock) acquireWake();
+});
+
+/* ---------- 本地数据保护（v3 G2：storage.persist） ---------- */
+async function checkPersist() {
+  const el = document.getElementById('persist');
+  if (!navigator.storage || !navigator.storage.persist) { el.textContent = '此浏览器不支持'; return; }
+  try {
+    const already = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    const ok = already || await navigator.storage.persist();
+    el.textContent = ok ? '已开启' : '未开启（浏览器可能回收）';
+  } catch (e) {
+    el.textContent = '查询失败';
+  }
 }
 
 function openBook(name, text, encoding, chapters, pos) {
@@ -407,6 +497,10 @@ document.addEventListener('visibilitychange', function () {
   const saved = await loadConfig().catch(function () { return null; });
   if (saved) Object.assign(cfg, saved);
   applyCfg();
+  checkPersist();
+  const storedSnaps = await loadSnaps().catch(function () { return null; });
+  if (Array.isArray(storedSnaps)) { snaps = storedSnaps.slice(0, 5); refreshBackButton(); }
+  setWakeLabel(wakeWanted ? '已开启' : '未开启');
   const b = await loadBook().catch(function () { return null; });
   if (b && b.text && b.chapters && b.chapters.length) {
     const pos = await loadPosition().catch(function () { return null; });

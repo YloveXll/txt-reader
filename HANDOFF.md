@@ -54,11 +54,10 @@ docs/               方案 v3、v3.1 落实情况、评审存档、修订清单�
 - 逐字定位：分页下的「偏移 → 页」与「页首字 → 偏移」双向换算；改字号/行距/窗口尺寸按字符回位
 - 目录按部折叠、字号/行距/字体/三主题、进度本地记忆（`offsetGranularity: "char"`，码元）
 - 编码判定、IndexedDB 存书与进度、本地服务器
-- **导出整库 / 导入整库**（阶段 3 主件）：`src/backup.js` 纯函数 + 设置页两个按钮；一文件含书 + 进度 + 设置 + schema；导入先判 schema，比应用新的一律拒绝。真书往返实测：117 章 / 2,276,138 字 → 2.25MB JSON，正文与章节逐字相等
+- **阶段 3 全齐**：保存三保险（500ms 节流 + `visibilitychange`/`pagehide`）、**最近 5 条位置快照 +「回到上一个位置」**（规则在 `src/snaps.js`，可测）、**常亮 Wake Lock**（手势开、切回前台自动重获、失败静默降级）、**`storage.persist()` 状态显示**、**导出整库 / 导入整库**（`src/backup.js`，一文件含书+进度+设置+schema，导入先判 schema）
 - 测试 18 条全绿；分页自检页 `tests/pager.selfcheck.html`（无头 Edge 跑，真书实测见 docs/v3.2-落实）
 
 **未完成**
-- 阶段 3 剩余三样：最近 5 条位置快照（A10）、常亮 Wake Lock（G1）、`navigator.storage.persist()` 状态显示（G2）
 - 章末无缝拼接（需要全局字符偏移，属定位模型改动，必须 Ren 批）
 - 进度码（阶段 4a）：等 Ren 给书指纹（simhash / titleSeqRoot）与数字编码方式
 - PWA manifest + service worker（阶段 0b）
