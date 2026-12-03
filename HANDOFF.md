@@ -57,6 +57,8 @@ docs/               方案 v3、v3.1 落实情况、评审存档、修订清单�
 - **阶段 3 全齐**：保存三保险（500ms 节流 + `visibilitychange`/`pagehide`）、**最近 5 条位置快照 +「回到上一个位置」**（规则在 `src/snaps.js`，可测）、**常亮 Wake Lock**（手势开、切回前台自动重获、失败静默降级）、**`storage.persist()` 状态显示**、**导出整库 / 导入整库**（`src/backup.js`，一文件含书+进度+设置+schema，导入先判 schema）
 - **阶段 4a 进度码**：`src/rdcode.js`（纯函数）+ 设置页「复制/粘贴进度码」；格式 `RDR1-1-chars-simhash-titleSeqRoot-chapterNum-titleHash-offset-anchorHash-seq-crc32`；
   章号 >=0 十进制、**尾声/后记写 `E`、取不到写 `N`**（负数会撞 `-` 分隔符，Ren 裁定的硬规定）；整码实测 **68 字符**；防倒退默认取消
+  `deviceSeq` 口径（Ren 已批准为合规偏差）：**导出时 +1**，不是每次保存 +1——这正好对齐 v3.1 里 `lastAckedSeq`「上次导出时的序号」语义；
+  防倒退比的是**位置**不是 seq，不受影响
 - **PWA**：`manifest.webmanifest`（相对 `start_url`/`scope`）+ `sw.js`（导航网络优先、静态缓存优先）、图标、更新提示条（G14：前台只提示）
 - **整库文件体积（真书 117 章 / 2,276,138 字）= 6,718,184 字节 = 6.41MB**（UTF-8 字节，`Buffer.byteLength` 实测）。
   早前报告里写的 2.25MB 是**错的**：那是 `JSON 字符串 length / 1048576`，量的是 UTF-16 码元数，中文每字少算 2 字节。
