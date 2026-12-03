@@ -1,13 +1,22 @@
 /**
  * 用真实全书跑一遍切章，输出诊断数字。
- * 真书不在仓库里（版权 + 体积），路径从环境变量读，缺省用本地路径。
- *   node tools/diag-split.js
+ * 真书不在仓库里（版权 + 体积），路径按优先级取：
+ *   1) 命令行参数：node tools/diag-split.js "D:\某处\龙族.txt"
+ *   2) 环境变量 BOOK_PATH
+ *   3) 本机默认路径（仅作者机器上存在）
+ * 这样别人（含 Ren 的云端）也能直接跑，不用改代码。
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { splitChapters } from '../src/split.js';
 
-const BOOK = process.env.BOOK_PATH
-  || 'C:\\Users\\hongyuan\\Downloads\\龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt';
+const DEFAULT_BOOK = 'C:\\Users\\hongyuan\\Downloads\\龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt';
+const BOOK = process.argv[2] || process.env.BOOK_PATH || DEFAULT_BOOK;
+
+if (!existsSync(BOOK)) {
+  console.error('找不到书文件：' + BOOK);
+  console.error('用法：node tools/diag-split.js <书的路径>   或设 BOOK_PATH 环境变量');
+  process.exit(2);
+}
 
 const raw = readFileSync(BOOK, 'utf8').replace(/\r\n/g, '\n');
 const t0 = Date.now();
