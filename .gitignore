@@ -23,3 +23,7 @@ desktop.ini
 # 依赖与构建产物
 node_modules/
 dist/
+
+# 首屏耗时测量台的运行产物（结果只在本地看，数字抄进 docs/）
+tools/perf/result*.json
+tools/perf/ud-*/

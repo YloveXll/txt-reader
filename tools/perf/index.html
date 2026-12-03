@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>首屏排版耗时 harness</title>
+<!--
+  真书首屏耗时测量页：取最长的三章，各自量 render() 的同步耗时（=首屏排版代价），
+  再把相邻三章当成一个连续区间量一次，用来估算「章末无缝」方案 A 的三章窗口代价。
+  页面样式与 app/index.html 的分页样式一致（同样 --fs/--lh、同样的 #stage/#view/#flow 规则）。
+  ?fs=19&lh=1.8 可调排版参数。
+
+  失败必须说话：任何一步抛错都会 POST 到 /result 并带上 step / message / stack，
+  不允许出现「浏览器啥也没返回、看起来像超时」的情况。
+-->
+<style>
+  :root { --bg:#ffffff; --fg:#1f2933; --dim:#8b95a1; --line:#e3e8ee;
+          --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); }
+  body { font-family:var(--ff); font-size:var(--fs); line-height:var(--lh); }
+  #stage { position:fixed; top:52px; left:0; right:0; bottom:0; overflow:hidden;
+           padding:14px 22px 14px 22px; }
+  #view { position:relative; width:100%; height:100%; overflow:hidden; }
+  #flow { column-fill:auto; will-change:transform; transition:transform .16s ease-out; }
+  #flow p { margin:0 0 .62em; text-indent:2em; word-break:break-word; text-align:justify; }
+  #out { position:fixed; left:-9999px; top:0; white-space:pre; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="view"><div id="flow"></div></div></div>
+<pre id="out"></pre>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const fs = Number(q.get('fs') || 19);
+const lh = Number(q.get('lh') || 1.8);
+let step = 'boot';
+
+function send(payload) {
+  return fetch('/result', { method: 'POST', body: JSON.stringify(payload, null, 2) });
+}
+
+const res = {
+  ts: new Date().toISOString(),
+  ua: navigator.userAgent,
+  viewport: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio },
+  fs, lh,
+  steps: {}, chapters: {}, render: [], window3: []
+};
+
+try {
+  document.documentElement.style.setProperty('--fs', fs + 'px');
+  document.documentElement.style.setProperty('--lh', String(lh));
+
+  step = 'import';
+  const { decodeBuffer, normalizeText } = await import('/src/decode.js');
+  const { splitChapters } = await import('/src/split.js');
+  const { createReader } = await import('/src/reader.js');
+
+  step = 'fonts';
+  if (document.fonts && document.fonts.ready) {
+    await Promise.race([
+      document.fonts.ready,
+      new Promise(function (r) { setTimeout(r, 2000); })
+    ]);
+  }
+
+  step = 'fetch';
+  const t0 = performance.now();
+  const buf = await (await fetch('/book.txt')).arrayBuffer();
+  res.steps.fetchMs = +(performance.now() - t0).toFixed(1);
+  res.bytes = buf.byteLength;
+
+  step = 'decode';
+  const t1 = performance.now();
+  const dec = decodeBuffer(buf);
+  const text = normalizeText(dec.text);
+  res.steps.decodeMs = +(performance.now() - t1).toFixed(1);
+  res.encoding = dec.encoding;
+  res.chars = text.length;
+
+  step = 'split';
+  const t2 = performance.now();
+  const sp = splitChapters(text);
+  res.steps.splitMs = +(performance.now() - t2).toFixed(1);
+  const chapters = sp.chapters;
+  res.chapters.count = chapters.length;
+  res.chapters.diag = sp.diag;
+
+  step = 'reader';
+  const stage = document.getElementById('stage');
+  const flow = document.getElementById('flow');
+  const reader = createReader({
+    stage: stage, flow: flow,
+    onTitle: function () {}, onPages: function () {}
+  });
+  reader.setBook(text, chapters);
+
+  // 最长的三章：首屏耗时随章长增长，取前三看趋势
+  const order = chapters
+    .map(function (c, i) { return { i: i, len: c.end - c.start, c: c }; })
+    .sort(function (a, b) { return b.len - a.len; })
+    .slice(0, 3);
+
+  step = 'render';
+  for (const it of order) {
+    const t3 = performance.now();
+    reader.render(it.i, 0);
+    const ms = performance.now() - t3;
+    res.render.push({
+      idx: it.i,
+      title: it.c.title,
+      len: it.len,
+      firstScreenMs: +ms.toFixed(1),
+      pages: reader.pageCount,
+      perView: reader.pagesPerView,
+      layout: { pageW: reader.layout.pageW, pageH: reader.layout.pageH }
+    });
+  }
+
+  // 二次渲染（同章中段）：量「翻页跨章」的稳态代价，没 JIT 冷启动干扰
+  {
+    const it = order[0];
+    const t4 = performance.now();
+    reader.render(it.i, Math.floor((it.c.end - it.c.start) / 2));
+    res.render.push({
+      idx: it.i, title: '(re-render mid-chapter)', len: it.len,
+      firstScreenMs: +(performance.now() - t4).toFixed(1), pages: reader.pageCount,
+      note: 'second render, warm'
+    });
+  }
+
+  // 三章窗口估算：相邻三章当成一个连续区间灌进同一个列流。
+  // 这就是方案 A 落地后窗口的实际字数与排版代价，只差流里的章标题块（可忽略）。
+  step = 'window3';
+  for (const it of order) {
+    const a = Math.max(0, it.i - 1), b = Math.min(chapters.length - 1, it.i + 1);
+    const win = [{ start: chapters[a].start, end: chapters[b].end, title: '(window)', num: null }];
+    const wr = createReader({ stage: stage, flow: flow, onTitle: function () {}, onPages: function () {} });
+    wr.setBook(text, win);
+    const t5 = performance.now();
+    wr.render(0, 0);
+    const ms = performance.now() - t5;
+    res.window3.push({
+      center: it.c.title,
+      len: win[0].end - win[0].start,
+      ms: +ms.toFixed(1),
+      pages: wr.pageCount
+    });
+  }
+
+  if (performance.memory) {
+    res.memMB = {
+      used: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1),
+      total: +(performance.memory.totalJSHeapSize / 1048576).toFixed(1)
+    };
+  }
+
+  step = 'report';
+  res.ok = true;
+  document.getElementById('out').textContent = JSON.stringify(res, null, 2);
+  await send(res);
+  document.title = 'DONE';
+} catch (e) {
+  res.ok = false;
+  res.error = { step: step, message: String(e && e.message || e), stack: String(e && e.stack || '') };
+  document.getElementById('out').textContent = JSON.stringify(res, null, 2);
+  try { await send(res); document.title = 'FAIL'; } catch (x) { document.title = 'FAIL-POST'; }
+}
+</script>
+</body>
+</html>
