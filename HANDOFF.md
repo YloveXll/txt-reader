@@ -18,6 +18,7 @@
 |---|---|
 | 仓库 | <https://github.com/YloveXll/txt-reader>（公开，`main`） |
 | 工作副本 | `D:\projects\txt-reader` |
+| **正式入口（CloudBase，主）** | <https://reader-d8g4lhd5a34aa64d3-1549656129.tcloudbaseapp.com> → 自动跳到 `/app/index.html`；环境 `reader-d8g4lhd5a34aa64d3` |
 | 公网地址（GitHub Pages，演练入口） | <https://ylovexll.github.io/txt-reader/> → 自动跳到 `/app/index.html` |
 | 本地服务 | `D:\dsh\node.exe tools/serve.js 8099` → <http://127.0.0.1:8099/>（8098 是另一个 origin，等于全新库） |
 | 树 | `D:\dsh\node.exe`（v26.14.0） |
@@ -27,11 +28,13 @@
 ```powershell
 cd D:\projects\txt-reader
 
-# 四套测试，共 49 条，必须直接跑文件（见坑 4）
+# 六套测试，共 67 条，必须直接跑文件（见坑 4）
 D:\dsh\node.exe tests/split.test.js      # 18
 D:\dsh\node.exe tests/backup.test.js     # 9
 D:\dsh\node.exe tests/snaps.test.js      # 8
 D:\dsh\node.exe tests/rdcode.test.js     # 14
+D:\dsh\node.exe tests/reader-map.test.js # 10
+D:\dsh\node.exe tests/swipe.test.js      # 8
 
 # 全书切章诊断（现在吃参数，别的机器也能跑）
 D:\dsh\node.exe tools/diag-split.js "C:\Users\hongyuan\Downloads\龙族全本（龙族Ⅰ-龙族Ⅳ+龙族前传）江南.txt"
@@ -39,6 +42,13 @@ D:\dsh\node.exe tools/diag-split.js "C:\Users\hongyuan\Downloads\龙族全本（
 # 推送（22 端口不通，改成 443 走 ssh.github.com）
 $env:GIT_SSH_COMMAND='ssh -p 443 -i D:/dsh/.ssh-keys/gh_txtreader -o UserKnownHostsFile=D:/dsh/.ssh-keys/known_hosts'
 git push ssh://git@ssh.github.com:443/YloveXll/txt-reader.git main
+
+# 部署到 CloudBase 正式入口（只用 CLI，别碰控制台上传——见坑 26）
+# 首次要先 tcb login：终端给用户码，在已登录腾讯云的浏览器里填码授权
+$env:USERPROFILE='D:\dsh\home'; $env:HOME='D:\dsh\home'; $env:npm_config_cache='D:\dsh\npm-cache'
+D:\dsh\node.exe tools/build-dist.js
+npx -y -p @cloudbase/cli@2 tcb hosting deploy D:\projects\txt-reader\dist / -e reader-d8g4lhd5a34aa64d3
+# 部署后必做：15 个文件逐个 SHA256 比对 + 四探针（只认公网 URL，别信控制台表格）
 ```
 
 ## 2. 代码结构
