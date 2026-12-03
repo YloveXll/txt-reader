@@ -58,7 +58,8 @@ sw.js                Service Worker（导航网络优先、静态缓存优先、
 icon-180.png / icon-512.png
 tools/serve.js       本地静态服务器（含 .webmanifest MIME）
 tools/diag-split.js  全书诊断（读 argv[2] / BOOK_PATH）
-tools/perf/          首屏排版耗时测量台（server.js + index.html，见 docs/性能基线-大章首屏-2026-12-03.md）`n tools/build-dist.js  打包部署产物到 dist/（14 文件 94KB，自动查根路径引用）
+tools/perf/          首屏排版耗时测量台（server.js + index.html，见 docs/性能基线-大章首屏-2026-12-03.md）
+tools/build-dist.js  打包部署产物到 dist/（14 文件 92.9KB，统一 LF、自动查根路径引用）
 tests/*.test.js      五套单测（node:test，59 条）
 tests/*.selfcheck.html  真书自检页：pager（分页往返）/ window（章末无缝 13 项）/ backup（整库往返）/ pwa（manifest+SW）
 dev/index.html       早期单文件原型，旧切章逻辑，仅参考

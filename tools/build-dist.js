@@ -6,7 +6,7 @@
  * 用法：node tools/build-dist.js
  * 产物：dist/ —— 把 dist 里的**全部内容**上传到托管根目录即可。
  */
-import { mkdir, rm, cp, readdir, stat, readFile } from 'node:fs/promises';
+import { mkdir, rm, cp, readdir, stat, readFile, writeFile } from 'node:fs/promises';
 import { join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,6 +57,15 @@ async function main() {
       await mkdir(dirname(dst), { recursive: true });
       await cp(src, dst);
     }
+  }
+
+  // 文本文件统一成 LF：否则同一份代码在 CRLF 的 checkout 上会多出 1141 字节，
+  // 报出来的体积对不上（Ren 2026-12-03 就抓到过 96,276 vs 95,135）。
+  for (const f of await walk(OUT)) {
+    if (!/\.(html|js|json|webmanifest|css|txt|md)$/.test(f)) continue;
+    const buf = await readFile(f);
+    const txt = buf.toString('utf8');
+    if (txt.includes('\r\n')) await writeFile(f, txt.replace(/\r\n/g, '\n'), 'utf8');
   }
 
   for (const f of await walk(OUT)) files.push(f);

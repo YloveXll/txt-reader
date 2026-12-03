@@ -30,7 +30,7 @@ manifest.webmanifest       同内容备份
 icon-180.png / icon-512.png
 ```
 
-共 14 个文件、96,276 字节。**上传 `dist/` 里的全部内容到托管根目录**，保持目录结构（`app/`、`src/` 要成目录）。
+共 14 个文件、95,135 字节（92.9 KB）。打包脚本会把文本文件统一成 LF 换行，所以这个数字不随 checkout 的 autocrlf 漂移（CRLF 的 checkout 上会多 1,141 字节，Ren 2026-12-03 就是按这个抓到的）。**上传 `dist/` 里的全部内容到托管根目录**，保持目录结构（`app/`、`src/` 要成目录）。
 
 ## 三、Miyazaki 要做的（一步一行，全部在浏览器控制台里点）
 
@@ -48,7 +48,7 @@ icon-180.png / icon-512.png
 
 ## 四、部署后我做的四探针（拿到域名即测）
 
-1. **入口**：`GET /` 是否 302/跳转到 `/app/index.html`，最终版本号 0.7.3。
+1. **入口**：`GET /` 返回 200，页面用 meta refresh + `location.replace` 跳到 `/app/index.html`（不是 302——这条 2026-12-03 已更正），最终版本号 0.7.3。
 2. **资源**：`/app/index.html`、`/src/reader.js`、`/sw.js`、`/manifest.json` 全 200，且 `manifest.json` 的 content-type 是 JSON。
 3. **SW**：注册成功、缓存名为 `rd-0.7.3`、断网刷新仍能打开；`sw.js` 的 CDN 缓存是否导致更新延迟（必要时加 no-cache）。
 4. **真书**：导入《龙族》全本 → 分页阅读、目录跳转、章末无缝、进度保存、导出整库，逐项过。
