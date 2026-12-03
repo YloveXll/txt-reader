@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>backup selfcheck</title></head>
+<body>
+<script type="module">
+import { splitChapters } from '../src/split.js';
+import { buildBackup, parseBackup } from '../src/backup.js';
+
+const S = {};
+(async () => {
+  const buf = await (await fetch('/_book.local.txt')).arrayBuffer();
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/\r\n/g, '\n');
+  const { chapters } = splitChapters(text);
+  S.chapters = chapters.length;
+  S.chars = text.length;
+
+  const t0 = performance.now();
+  const backup = buildBackup({
+    book: { name: 'longzu.txt', encoding: 'utf-8', text, chapters },
+    pos: { chapterIndex: 42, offset: 1234, offsetGranularity: 'char', at: Date.now() },
+    cfg: { fs: 21, lh: 1.6, font: 'kai', theme: 'night' },
+    app: '0.4.0',
+    origin: location.origin
+  });
+  const json = JSON.stringify(backup);
+  S.buildMs = Math.round(performance.now() - t0);
+  S.jsonMB = +(json.length / 1048576).toFixed(2);
+
+  const t1 = performance.now();
+  const out = parseBackup(json);
+  S.parseMs = Math.round(performance.now() - t1);
+
+  S.textEqual = out.book.text === text;
+  S.chaptersEqual = out.book.chapters.length === chapters.length &&
+    out.book.chapters.every((c, i) => c.start === chapters[i].start && c.end === chapters[i].end && c.title === chapters[i].title);
+  S.pos = out.pos;
+  S.cfg = out.cfg;
+  S.meta = out.meta;
+
+  // 反例：schema 更高必须拒绝
+  const bad = JSON.parse(json); bad.schema = 99;
+  try { parseBackup(JSON.stringify(bad)); S.rejectsNewer = false; } catch (e) { S.rejectsNewer = /比当前应用新/.test(e.message); }
+
+  document.title = 'SELFCHECK ' + JSON.stringify(S);
+})().catch((e) => { document.title = 'SELFCHECK-ERR ' + e.message; });
+</script>
+</body>
+</html>

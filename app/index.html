@@ -90,10 +90,14 @@
       <button data-f="song">宋体</button><button data-f="hei">黑体</button><button data-f="kai">楷体</button></div></div>
     <div class="row"><span>背景</span><div class="seg" id="theme">
       <button data-t="day">白天</button><button data-t="night">黑夜</button><button data-t="eye">护眼</button></div></div>
+    <div class="row"><span>整库</span><div class="seg">
+      <button id="btnExport">导出整库</button><button id="btnImport">导入整库</button></div></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.3.1</span></div>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.4.0</span></div>
   </div>
 </div>
+
+<input id="impfile" type="file" accept=".json,application/json" hidden>
 
 <div id="hint"></div>
 
@@ -102,6 +106,9 @@ import { splitChapters } from '../src/split.js';
 import { createReader, FONT_STACKS } from '../src/reader.js';
 import { decodeBuffer, normalizeText } from '../src/decode.js';
 import { saveBook, loadBook, savePosition, loadPosition, saveConfig, loadConfig, dropBook } from '../src/store.js';
+import { buildBackup, parseBackup } from '../src/backup.js';
+
+const APP_VERSION = '0.4.0';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -261,6 +268,87 @@ document.getElementById('btnReload').addEventListener('click', function () {
   stage.hidden = true;
   document.getElementById('bar').hidden = true;
   document.getElementById('drop').style.display = '';
+});
+
+/* ---------- 导出整库 / 导入整库（阶段 3，origin 迁移唯一通道） ---------- */
+
+let hintTimer = null;
+function hint(text, ms) {
+  const el = document.getElementById('hint');
+  el.textContent = text;
+  el.style.display = 'block';
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(function () { el.style.display = 'none'; }, ms || 4000);
+}
+
+function backupName() {
+  const d = new Date();
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  return 'rd-backup-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+    '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+}
+
+document.getElementById('btnExport').addEventListener('click', function () {
+  if (!book) { hint('先导入一本书再导出'); return; }
+  let data;
+  try {
+    data = buildBackup({ book: book, pos: reader.position(), cfg: cfg, app: APP_VERSION, origin: location.origin });
+  } catch (e) {
+    hint('导出失败：' + e.message); return;
+  }
+  const name = backupName();
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  // iPhone：优先走系统分享面板（可存进「文件」/ iCloud）；桌面退回下载
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: name }).then(function () {
+      hint('已导出：' + name + '（' + Math.round(blob.size / 1024) + ' KB）');
+    }).catch(function () { downloadBlob(blob, name); });
+    return;
+  }
+  downloadBlob(blob, name);
+});
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  hint('已导出：' + name + '（' + Math.round(blob.size / 1024) + ' KB）');
+}
+
+document.getElementById('btnImport').addEventListener('click', function () {
+  document.getElementById('impfile').click();
+});
+
+document.getElementById('impfile').addEventListener('change', async function (e) {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  let out;
+  try {
+    out = parseBackup(await f.text());
+  } catch (err) {
+    hint('导入失败：' + err.message, 7000);
+    return;
+  }
+  try {
+    await saveBook({ name: out.book.name, text: out.book.text, encoding: out.book.encoding, chapters: out.book.chapters });
+    Object.assign(cfg, out.cfg);
+    await saveConfig(cfg);
+    await savePosition({ chapterIndex: out.pos.chapterIndex, offset: out.pos.offset, offsetGranularity: 'char', at: Date.now() });
+  } catch (err) {
+    hint('写入本地库失败：' + err.message, 7000);
+    return;
+  }
+  document.getElementById('cfg').classList.remove('on');
+  openBook(out.book.name, out.book.text, out.book.encoding, out.book.chapters, out.pos);
+  applyCfg();
+  hint('已导入：' + out.meta.chapters + ' 章 / ' + out.meta.chars + ' 字 · 进度与排版已还原');
 });
 
 /* ---------- 翻页输入：全部收敛到 nextPage / prevPage（v3.2 条4） ---------- */
