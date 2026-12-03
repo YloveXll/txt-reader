@@ -113,7 +113,7 @@ export function splitChapters(text, opts = {}) {
   const lines = String(text).split('\n');
   const n = lines.length;
 
-  // 行首偏移（码点）
+  // 行首偏移（码元：UTF-16 code unit，与 JS 字符串下标同一单位；方案 v3.2 条7）
   const lineStart = new Array(n);
   let acc = 0;
   for (let i = 0; i < n; i++) { lineStart[i] = acc; acc += lines[i].length + 1; }
@@ -132,11 +132,13 @@ export function splitChapters(text, opts = {}) {
   }
 
   // 2) 目录页：连续候选之间无正文 → 成串；串长 >= tocRunMin 判目录。
-  //    另外：目录里的章号严格递增，一旦回退（如从「第十九章」回到「第一章」），
-  //    说明正文开始了，串必须断开——真书里目录页紧接着就是正文首章，不断会被一起吃掉。
+  //    另外：目录里的章号严格递增，一旦回退到「串内已出现过的正章号」，说明正文开始了。
+  //    比较对象必须是串内最大正章号（runMax），不是「上一个章号」——真书前传的目录末尾是
+  //    「尾声」(num=-1)，它会把 prevNum 覆盖成 -1；正文再从「第一章」重启时 prevNum>0 不成立，
+  //    断串不触发，整章（第一章 下午茶 6,303 字）被并进目录串当目录行丢掉。2026-12-03 修（v3.2）。
   const toc = new Set();
   let run = [];
-  let prevNum = null;
+  let runMax = 0;
   for (let k = 0; k < cand.length; k++) {
     if (k > 0) {
       let hasBody = false;
@@ -144,18 +146,18 @@ export function splitChapters(text, opts = {}) {
         if (lines[x].trim()) { hasBody = true; break; }
       }
       const num = headingNum((matchHeading(lines[cand[k]]) || { title: '' }).title);
-      // 只在「正数章号回退」时断串：目录是 1..N 递增，正文重新从 1 开始。
-      // 序章(0)/尾声(-1) 不参与这个判断——否则目录末尾的「尾声」会把串截断，
-      // 让它自己变成一个章（真书书首目录里就有这种情况）。
-      const backToStart = num !== null && prevNum !== null && num > 0 && prevNum > 0 && num <= prevNum;
+      // 正数章号回退即断串：目录是 1..N 递增，正文重新从 1 开始。
+      // 序章(0)/尾声(-1) 自身不参与比较，但也不会清空 runMax——所以「…第八章 / 尾声 / 第一章」
+      // 这条串会在「第一章」处断掉，目录末尾的「尾声」照旧不会被单独切成章。
+      const backToStart = num !== null && num > 0 && runMax > 0 && num <= runMax;
       if (hasBody || backToStart) {
         if (run.length >= o.tocRunMin) run.forEach((v) => toc.add(v));
         run = [];
-        prevNum = null;
+        runMax = 0;
       }
     }
     const curNum = headingNum((matchHeading(lines[cand[k]]) || { title: '' }).title);
-    if (curNum !== null) prevNum = curNum;
+    if (curNum !== null && curNum > 0) runMax = Math.max(runMax, curNum);
     run.push(cand[k]);
   }
   if (run.length >= o.tocRunMin) run.forEach((v) => toc.add(v));

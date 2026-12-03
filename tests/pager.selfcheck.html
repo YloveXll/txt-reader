@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>pager selfcheck</title>
+<style>
+  :root { --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; }
+  html,body { margin:0; padding:0; }
+  #stage { position:absolute; top:0; left:0; right:0; bottom:0; overflow:hidden; padding:14px 22px; }
+  #flow { column-fill:auto; font-size:var(--fs); line-height:var(--lh); font-family:var(--ff); }
+  #flow p { margin:0 0 .62em; text-indent:2em; text-align:justify; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="flow"></div></div>
+<script type="module">
+import { splitChapters } from '../src/split.js';
+import { createReader } from '../src/reader.js';
+
+const S = {};
+const qs = new URLSearchParams(location.search);
+const CH = Number(qs.get('ch') || 3);      // 默认第 4 章（20,465 字，够长但排版不至于太慢）
+
+(async () => {
+  const res = await fetch('/_book.local.txt');
+  const buf = await res.arrayBuffer();
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/\r\n/g, '\n');
+
+  const t0 = performance.now();
+  const { chapters } = splitChapters(text);
+  S.splitMs = Math.round(performance.now() - t0);
+  S.chapters = chapters.length;
+
+  const stage = document.getElementById('stage');
+  const flow = document.getElementById('flow');
+  const reader = createReader({ stage, flow });
+
+  const chLen = chapters[CH].end - chapters[CH].start;
+  S.ch = CH; S.chLen = chLen; S.innerWidth = window.innerWidth;
+
+  reader.setBook(text, chapters);
+  const t1 = performance.now();
+  reader.render(CH, 0);
+  S.firstRenderMs = Math.round(performance.now() - t1);
+  S.pageCount = reader.pageCount;
+  S.perView = reader.pagesPerView;
+
+  const targets = [0, Math.floor(chLen * 0.33), Math.floor(chLen * 0.66), chLen - 1];
+  S.roundtrip = [];
+  for (const off of targets) {
+    const t = performance.now();
+    reader.render(CH, off);
+    const ms = Math.round(performance.now() - t);
+    const p1 = reader.page;
+    const back = reader.position().off;
+    reader.render(CH, back);
+    const p2 = reader.page;
+    S.roundtrip.push({ off, p1, back, p2, ok: p1 === p2, ms });
+  }
+
+  // 改字号：先取位置，再改样式，再 refit(keep)
+  reader.render(CH, Math.floor(chLen * 0.5));
+  const before = reader.position().off;
+  const t2 = performance.now();
+  document.documentElement.style.setProperty('--fs', '26px');
+  reader.refit(before);
+  S.refitMs = Math.round(performance.now() - t2);
+  const after = reader.position().off;
+  S.fontChange = { before, after, delta: after - before, pages: reader.pageCount };
+
+  // 翻页步进 + 章边界
+  reader.render(CH, 0);
+  const p0 = reader.page;
+  reader.nextPage();
+  S.step = { p0, next: reader.page, prevAfter: (reader.prevPage(), reader.page) };
+  reader.render(CH, chLen - 1);
+  const lastPage = reader.page, cnt = reader.pageCount;
+  reader.nextPage();
+  S.chapterTurn = { fromLastPage: lastPage, of: cnt, chAfter: reader.chapterIndex };
+  reader.prevPage();
+  S.chapterBack = { ch: reader.chapterIndex, page: reader.page, of: reader.pageCount };
+
+  document.title = 'SELFCHECK ' + JSON.stringify(S);
+})().catch((e) => {
+  document.title = 'SELFCHECK-ERR ' + (e && e.message);
+});
+</script>
+</body>
+</html>

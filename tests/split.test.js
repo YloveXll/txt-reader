@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +49,21 @@ test('目录判据是参数：调到 4 时更激进', () => {
   const strict = splitChapters(toc + '\n\n' + body, { tocRunMin: 8 });
   const loose = splitChapters(toc + '\n\n' + body, { tocRunMin: 4 });
   assert.ok(loose.diag.tocLines > strict.diag.tocLines, '阈值调小后应识别出更多目录行');
+});
+
+test('目录末尾的「尾声」不能阻断断串：正文「第一章」必须成章（2026-12-03 回归）', () => {
+  // 真书前传的真实形态：目录 1..8 + 尾声，紧接着正文从「第一章」重新开始。
+  // 旧判据比的是「上一个章号」，尾声(num=-1)把 prevNum 覆盖成 -1，断串不触发，
+  // 正文第一章被并进目录串（串长 >= 8）当目录行丢掉；改为比「串内最大正章号」后恢复。
+  const tocLines = [];
+  for (let i = 1; i <= 8; i++) tocLines.push(`第${i}章　条目${i}`);
+  tocLines.push('尾声');
+  const body = '第一章　下午茶\n\n' + '正文内容。'.repeat(200) + '\n';
+  const { chapters, diag } = splitChapters(tocLines.join('\n\n') + '\n\n' + body);
+  const titles = chapters.map((c) => c.title);
+  assert.ok(titles.some((t) => t.includes('下午茶')), `正文第一章应保留，实际：${titles.join(' | ')}`);
+  assert.ok(diag.tocLines >= 9, `目录行应含尾声，实际 ${diag.tocLines}`);
+  assert.ok(!titles.some((t) => t.trim() === '尾声'), '目录里的尾声不应被单独切成章');
 });
 
 /* ---------- 渲染分段（Ren 裁定 A：章不切碎，2 万字只作渲染阈值） ---------- */
