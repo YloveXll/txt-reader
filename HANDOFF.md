@@ -137,6 +137,7 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 17. 给 bsk 传含中文的 JS 会被 PowerShell 按 GBK 重编码，脚本一律纯 ASCII（中文用 `String.fromCodePoint`）。
 18. 用 PowerShell 改写含中文的文件会让 UTF-8 变乱码（已酿过一次事故：`版本` → `鐗埰湰`）。**改文件用编辑器工具，或用 `[System.IO.File]::ReadAllText/WriteAllText` + UTF8 编码**。
 19. 本机代理在 `127.0.0.1:7890`（FlClash）；系统代理被关掉时浏览器直连 github 会超时。SMTP 直连 Gmail 被墙（DNS 也投毒），发信用 DSH 邮件插件（Gmail 正常）或 QQ SMTP 587 走 STARTTLS。
+20. **顶栏章节名在章界附近会短暂滞后**：连续分栏下 `refreshCurrentChapter()` 靠 `offsetAtPage()` 的 caret 取字反查章号，翻页动画未落定时可能仍停在上一章的编号（Ren 2026-12-03 点测：回翻到第 60 章最后一跨页，标题短暂仍显示第 61 章，正向翻一页即恢复；页码本身始终正确）。改法：直接用 `chapterPageInfo().ch`（它算的就是「当前页前面最近的那个章标题列」）驱动标题，不必再探测一次。本阶段不返工，后续顺手修。
 
 ## 7. 协作规则与通道
 

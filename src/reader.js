@@ -377,7 +377,17 @@ export function createReader(o) {
     flow.style.transition = animate ? 'transform .16s ease-out' : 'none';
     flow.style.transform = 'translateX(' + dx + 'px)';
     emitPages();
-    if (!keepChapter) scheduleTitleRefresh(animate);
+    if (!keepChapter) {
+      // 章名当帧切换：用「章首页列」直接算，不等动画结束后的取字。
+      // 否则回翻跨章时旧章名会多显示一小会儿（Ren 2026-12-03 登记的观察项）。
+      const cp = chapterPageInfo();
+      if (cp.ch !== curIdx) {
+        curIdx = cp.ch;
+        const ch = chapters[curIdx];
+        if (ch) onTitle(ch, curIdx, chapters.length);
+      }
+      scheduleTitleRefresh(animate);
+    }
   }
 
   /**
