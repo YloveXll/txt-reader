@@ -9,13 +9,13 @@
  * 版本：改前端任何文件时把 VERSION 和 app/index.html 的 APP_VERSION 一起 bump；
  * 缓存名带版本，激活时清掉旧版本，避免「缓存了旧 JS」这类经典事故。
  */
-const VERSION = '0.6.2';
+const VERSION = '0.7.3';
 const CACHE = 'rd-' + VERSION;
 
 /** 应用外壳：首次安装就缓下来，断网也能打开 */
 const SHELL = [
   './app/index.html',
-  './manifest.webmanifest',
+  './manifest.json',
   './icon-180.png',
   './icon-512.png',
   './src/split.js',
@@ -23,7 +23,8 @@ const SHELL = [
   './src/decode.js',
   './src/store.js',
   './src/backup.js',
-  './src/snaps.js'
+  './src/snaps.js',
+  './src/rdcode.js'
 ];
 
 self.addEventListener('install', (e) => {

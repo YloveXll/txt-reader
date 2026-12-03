@@ -1,6 +1,6 @@
 # 交接单（新会话从这里开始读）
 
-> 最后更新：2026-12-03 18:35，代码提交见 `git log`（0.7.2 章名当帧切换），应用版本 **0.7.2**
+> 最后更新：2026-12-03 19:05，代码提交见 `git log`（0.7.3 阶段 0b 部署准备），应用版本 **0.7.3**
 > 这份文件存在的唯一目的：让一个**没有任何上下文的新会话**在五分钟内接手本项目。
 
 ---
@@ -54,11 +54,11 @@ src/backup.js        导出整库 / 导入整库（schema 校验，纯函数）
 src/snaps.js         最近 5 条位置快照（去抖、上限、文案，纯函数）
 src/rdcode.js        进度码编解码：crc32 / simhash32 / titleSeqRoot / anchorHash（纯函数）
 manifest.webmanifest PWA 清单（start_url/scope 用相对路径）
-sw.js                Service Worker（导航网络优先、静态缓存优先、清旧缓存）
+sw.js                Service Worker（导航网络优先、静态缓存优先、清旧缓存；VERSION 必须跟 APP_VERSION 一起 bump）
 icon-180.png / icon-512.png
 tools/serve.js       本地静态服务器（含 .webmanifest MIME）
 tools/diag-split.js  全书诊断（读 argv[2] / BOOK_PATH）
-tools/perf/          首屏排版耗时测量台（server.js + index.html，见 docs/性能基线-大章首屏-2026-12-03.md）
+tools/perf/          首屏排版耗时测量台（server.js + index.html，见 docs/性能基线-大章首屏-2026-12-03.md）`n tools/build-dist.js  打包部署产物到 dist/（14 文件 94KB，自动查根路径引用）
 tests/*.test.js      五套单测（node:test，59 条）
 tests/*.selfcheck.html  真书自检页：pager（分页往返）/ window（章末无缝 13 项）/ backup（整库往返）/ pwa（manifest+SW）
 dev/index.html       早期单文件原型，旧切章逻辑，仅参考
@@ -82,7 +82,7 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 **未完成**
 
 - **页码语义（方案 A）已落地**（0.7.1）：顶栏显示「本章 x/y 页」，`onPages(p, total)` 现在是章内页码，`reader.chapterPage` 可查；见 `docs/章末无缝-落实-2026-12-03.md` §五
-- **CloudBase 主入口**：需 Miyazaki 实名认证；方案 v3 规定它才是冻结主入口，Pages 只是演练入口
+- **CloudBase 主入口（阶段 0b）**：仓库侧已备好（0.7.3：SW 版本对齐、预缓存补 rdcode、manifest.json、dist 打包脚本），**只等 Miyazaki 实名 + 控制台建环境上传**；步骤见 `docs/部署-CloudBase-2026-12-03.md` §三。拿到默认域名后我做四探针
 - **真机验证**：iPhone 侧排版/触摸/PWA 安装/SW 更新策略都还没验（大章首屏耗时已在桌面 headless 测出基线，见 §3；iPhone 真机数字仍缺）
 - 目录去重（《黑月之潮（上）》源文件收了两版，1–7 重号）列为后续
 
