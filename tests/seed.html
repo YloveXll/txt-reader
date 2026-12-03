@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>seed</title></head>
+<body>
+<p id="s">seeding…</p>
+<script type="module">
+// 把一个真书塞进当前 origin 的 IndexedDB，供无头截图用（用完的 profile 可丢弃）
+import { splitChapters } from '../src/split.js';
+import { saveBook, saveConfig, savePosition } from '../src/store.js';
+
+(async () => {
+  const qs = new URLSearchParams(location.search);
+  const buf = await (await fetch('/_book.local.txt')).arrayBuffer();
+  let text = new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/\r\n/g, '\n');
+  const limit = Number(qs.get('chars') || 0);
+  if (limit > 0) text = text.slice(0, limit);
+  const { chapters } = splitChapters(text);
+  await saveBook({ name: 'longzu.txt', text: text, encoding: 'utf-8', chapters: chapters });
+  await saveConfig({ fs: 19, lh: 1.8, font: 'song', theme: 'day' });
+  const ch = Math.min(Number(qs.get('ch') || 3), chapters.length - 1);
+  const off = Number(qs.get('off') || 300);
+  await savePosition({ chapterIndex: ch, offset: off, offsetGranularity: 'char', at: Date.now() });
+  document.getElementById('s').textContent = 'SEEDED ' + chapters.length + ' ch=' + ch;
+  document.title = 'SEEDED ' + chapters.length;
+})().catch((e) => { document.title = 'SEED-ERR ' + e.message; });
+</script>
+</body>
+</html>

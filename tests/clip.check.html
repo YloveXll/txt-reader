@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>clip check</title>
+<style>
+  :root { --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; }
+  html,body { margin:0; padding:0; background:#eee; }
+  .box { position:relative; width:390px; height:340px; background:#fff; overflow:hidden; margin:10px; display:inline-block; vertical-align:top; }
+  .pad { position:absolute; inset:0; padding:14px 22px; overflow:hidden; }
+  .view { position:relative; width:100%; height:100%; overflow:hidden; }
+  .flow { column-fill:auto; font-size:var(--fs); line-height:var(--lh); font-family:var(--ff);
+          column-width:346px; column-gap:0; height:312px; width:346px; }
+  .flow p { margin:0 0 .62em; text-indent:2em; text-align:justify; }
+  .label { position:absolute; bottom:4px; left:22px; font:12px monospace; color:#c00; }
+</style>
+</head>
+<body>
+<div class="box"><div class="pad"><div class="flow" id="f1"></div><div class="label">旧：裁在 padding 边（应露出上一页尾巴）</div></div></div>
+<div class="box"><div class="pad"><div class="view"><div class="flow" id="f2"></div></div><div class="label">新：#view 裁在内容区</div></div></div>
+<script>
+  const para = '路明非看着车窗外面，雨水顺着玻璃滑下来，把城市的光拉成一条条竖线。';
+  function fill(id) {
+    const f = document.getElementById(id);
+    let html = '';
+    for (let i = 0; i < 40; i++) html += '<p>第' + (i + 1) + '段　' + para.repeat(1) + '</p>';
+    f.innerHTML = html;
+    f.style.transform = 'translateX(-692px)';
+    f.style.transition = 'none';
+  }
+  fill('f1'); fill('f2');
+</script>
+</body>
+</html>
