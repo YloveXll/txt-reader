@@ -52,9 +52,11 @@ const chapters = splitChapters(text).chapters;
 R.steps.chapters = chapters.length;
 
 const LAST = { p: -1, total: -1 };
+const TITLE = { i: -1, title: '' };
 const reader = createReader({
   stage: view, flow: flow,
-  onPages: function (p, total) { LAST.p = p; LAST.total = total; }
+  onPages: function (p, total) { LAST.p = p; LAST.total = total; },
+  onTitle: function (ch, i) { TITLE.i = i; TITLE.title = ch.title; }
 });
 reader.setBook(text, chapters);
 
@@ -416,6 +418,24 @@ function chapterAtAbsSafe() {
   const pos = reader.position();
   return pos.idx;
 }
+
+/* ---------- 10) 章名当帧切换（Ren 登记的观察项） ---------- */
+check('10 回翻跨章：章节名当帧就切回本章，不等动画结束', () => {
+  reader.render(60, 0);
+  let guard = 0;
+  while (guard++ < 300) {
+    const cp = reader.chapterPage;
+    if (cp.pageInChapter >= cp.pagesInChapter - 1) break;
+    if (!reader.nextPage()) break;
+  }
+  reader.nextPage();                           // 跨进下一章
+  const fwd = { name: TITLE.i, pageCh: reader.chapterPage.ch };
+  reader.prevPage();                           // 回翻到上一章那一跨页
+  const back = { name: TITLE.i, pageCh: reader.chapterPage.ch, idx: reader.chapterIndex };
+  assert(back.name === back.pageCh, '回翻后章名 ' + back.name + ' ≠ 页码所属章 ' + back.pageCh);
+  assert(back.idx === back.pageCh, 'chapterIndex ' + back.idx + ' 与页码所属章 ' + back.pageCh + ' 不一致');
+  return '前进后章名 ' + fwd.name + '（页码章 ' + fwd.pageCh + '），回翻后章名 ' + back.name + ' = 页码章 ' + back.pageCh;
+});
 
 /* ---------- 收尾 ---------- */
 R.ok = R.results.every(function (r) { return r.pass; });

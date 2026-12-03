@@ -121,7 +121,7 @@
         placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴进度码」"
         style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.7.1</span>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.7.2</span>
       <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
@@ -140,7 +140,7 @@ import { buildBackup, parseBackup } from '../src/backup.js';
 import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, findChapter } from '../src/rdcode.js';
 
-const APP_VERSION = '0.7.1';
+const APP_VERSION = '0.7.2';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
