@@ -341,13 +341,42 @@ export function createReader(o) {
 
   /* ---- 显示 ---- */
 
+  /**
+   * 本章页区间（Ren 2026-12-03 定的方案 A）：
+   *   章首页 = 该章标题所在列；章总页数 = 下一章章首页 − 本章章首页。
+   *   顶栏只显示「本章 x/y 页」，不显示当前窗口的总页数（那个数会随追加变大、看不懂）。
+   * 注意：连续分栏下，章内页码的稳定性取决于这一章的起始落在哪一列；
+   *   窗口重建/跳转后同一处的 x/y 可能差 1 页，这是连续分栏的固有性质。
+   */
+  /** 把「本章 x/y 页」推给界面（方案 A）；追加/重建后页码会变，要重新推一次 */
+  function emitPages() {
+    const cp = chapterPageInfo();
+    onPages(cp.pageInChapter - 1, cp.pagesInChapter);
+  }
+
+  function chapterPageInfo() {
+    const tc = titles
+      .map(function (t) { return { ch: t.ch, col: colOfRect(t.el.getBoundingClientRect()) }; })
+      .sort(function (a, b) { return a.col - b.col; });
+    if (!tc.length) return { ch: curIdx, pageInChapter: 1, pagesInChapter: Math.max(1, pageCount) };
+    let k = 0;
+    for (let i = 0; i < tc.length; i++) if (page >= tc[i].col) k = i;
+    const start = tc[k].col;
+    const end = (k + 1 < tc.length) ? tc[k + 1].col : Math.max(start + 1, pageCount);
+    return {
+      ch: tc[k].ch,
+      pageInChapter: page - start + 1,
+      pagesInChapter: Math.max(1, end - start)
+    };
+  }
+
   function showPage(p, animate, keepChapter) {
     page = Math.max(0, Math.min(pageCount - 1, p));
     spread = perView === 2 ? Math.floor(page / 2) : page;
     const dx = -spread * perView * (pageW + gap);
     flow.style.transition = animate ? 'transform .16s ease-out' : 'none';
     flow.style.transform = 'translateX(' + dx + 'px)';
-    onPages(page, pageCount);
+    emitPages();
     if (!keepChapter) scheduleTitleRefresh(animate);
   }
 
@@ -449,6 +478,7 @@ export function createReader(o) {
     showPage(pageForAbs(ch.start + target), false, true);
     onTitle(ch, idx, chapters.length);
     ensureTail();
+    emitPages();
   }
 
   /** 改字号/行距后重排：keepOff 是**当前章**的章内偏移（调用方在改样式前从 position() 取） */
@@ -487,6 +517,7 @@ export function createReader(o) {
     if (page + perView < pageCount) {
       showPage(page + perView, true);
       ensureTail();
+      emitPages();
       return true;
     }
     // 已到流尾但后面还有章：追加下一章（不重排），再往后翻一屏
@@ -535,6 +566,7 @@ export function createReader(o) {
     prevPage: prevPage,
     position: position,
     get chapterIndex() { return curIdx; },
+    get chapterPage() { return chapterPageInfo(); },
     get page() { return page; },
     get pageCount() { return pageCount; },
     get pagesPerView() { return perView; },

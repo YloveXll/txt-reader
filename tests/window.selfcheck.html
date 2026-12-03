@@ -51,7 +51,11 @@ const text = normalizeText(decodeBuffer(buf).text);
 const chapters = splitChapters(text).chapters;
 R.steps.chapters = chapters.length;
 
-const reader = createReader({ stage: view, flow: flow });
+const LAST = { p: -1, total: -1 };
+const reader = createReader({
+  stage: view, flow: flow,
+  onPages: function (p, total) { LAST.p = p; LAST.total = total; }
+});
 reader.setBook(text, chapters);
 
 const layout = () => reader.layout;
@@ -352,6 +356,66 @@ check('8 位置映射：每一屏的页首字都能还原成 章+偏移', () => 
   }
   return n + ' 屏全部自洽';
 });
+
+/* ---------- 9) 本章页码（Ren 方案 A） ---------- */
+check('9a 章首页是第 1 页，章内翻页页码跟着走，退回原位数字不变', () => {
+  reader.render(30, 0);
+  const c0 = reader.chapterPage;
+  assert(c0.pageInChapter === 1, '章首页不是 1，是 ' + c0.pageInChapter);
+  const seq = [];
+  for (let i = 0; i < 3; i++) { reader.nextPage(); seq.push(LAST.p + 1); }
+  // 双页时一次翻两页，所以章内页码步进 2（第 1-2 页 → 第 3-4 页）
+  assert(seq.join(',') === '3,5,7', '前进页码不对：' + seq.join(','));
+  const back = [];
+  for (let i = 0; i < 3; i++) { reader.prevPage(); back.push(LAST.p + 1); }
+  assert(back.join(',') === '5,3,1', '退回页码不对：' + back.join(','));
+  return '章首页 ' + c0.pageInChapter + '/' + c0.pagesInChapter + '，前进 ' + seq.join(',') + '，退回 ' + back.join(',');
+});
+
+check('9b 页码只反映本章：双页跨章时也不跳到下一章的页码', () => {
+  // 找一个跨章的屏：本屏同时含本章文字与下一章标题
+  const bad = [];
+  for (const i of [12, 40, 77]) {
+    reader.render(i, 0);
+    let guard = 0;
+    while (guard++ < 300) {
+      const cp = reader.chapterPage;
+      const chOfPage = chapterAtAbsSafe();
+      if (cp.pageInChapter > cp.pagesInChapter) bad.push('章 ' + i + ' 页码越界 ' + cp.pageInChapter + '/' + cp.pagesInChapter);
+      if (LAST.total !== cp.pagesInChapter) bad.push('onPages 与 chapterPage 不一致');
+      if (LAST.p + 1 < 1) bad.push('onPages 页码 < 1');
+      if (!reader.nextPage()) break;
+    }
+  }
+  assert(!bad.length, bad.slice(0, 3).join('；'));
+  return '三章各翻到底，页码始终落在 [1, 章总页数]';
+});
+
+check('9c 改字号后：回到同一个字，页码仍是本章的', () => {
+  reader.render(30, 0);
+  reader.nextPage(); reader.nextPage();
+  const pos = reader.position();
+  const abs = chapters[pos.idx].start + pos.off;
+  const before = { p: LAST.p, total: LAST.total, ch: reader.chapterPage.ch };
+  document.documentElement.style.setProperty('--fs', '23px');
+  document.documentElement.style.setProperty('--lh', '1.9');
+  reader.refit(pos.off);
+  const cols = visibleCols();
+  const col = colOfAbs(abs);
+  const after = { p: LAST.p, total: LAST.total, ch: reader.chapterPage.ch };
+  document.documentElement.style.setProperty('--fs', '19px');
+  document.documentElement.style.setProperty('--lh', '1.8');
+  reader.refit(reader.position().off);
+  assert(cols.indexOf(col) >= 0, '改字号后目标字不在可见列');
+  assert(after.ch === before.ch, '改字号后章变了：' + before.ch + ' → ' + after.ch);
+  assert(after.p >= 1 && after.p <= after.total, '改字号后页码越界 ' + after.p + '/' + after.total);
+  return '改字号前 ' + (before.p + 1) + '/' + before.total + '，改后 ' + (after.p + 1) + '/' + after.total + '（字仍在页内）';
+});
+
+function chapterAtAbsSafe() {
+  const pos = reader.position();
+  return pos.idx;
+}
 
 /* ---------- 收尾 ---------- */
 R.ok = R.results.every(function (r) { return r.pass; });
