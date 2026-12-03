@@ -55,6 +55,9 @@ docs/               方案 v3、v3.1 落实情况、评审存档、修订清单�
 - 目录按部折叠、字号/行距/字体/三主题、进度本地记忆（`offsetGranularity: "char"`，码元）
 - 编码判定、IndexedDB 存书与进度、本地服务器
 - **阶段 3 全齐**：保存三保险（500ms 节流 + `visibilitychange`/`pagehide`）、**最近 5 条位置快照 +「回到上一个位置」**（规则在 `src/snaps.js`，可测）、**常亮 Wake Lock**（手势开、切回前台自动重获、失败静默降级）、**`storage.persist()` 状态显示**、**导出整库 / 导入整库**（`src/backup.js`，一文件含书+进度+设置+schema，导入先判 schema）
+- **整库文件体积（真书 117 章 / 2,276,138 字）= 6,718,184 字节 = 6.41MB**（UTF-8 字节，`Buffer.byteLength` 实测）。
+  早前报告里写的 2.25MB 是**错的**：那是 `JSON 字符串 length / 1048576`，量的是 UTF-16 码元数，中文每字少算 2 字节。
+  自检页已改成 `TextEncoder` 字节数，并保留 `jsonMBByCodeUnit` 一栏当反面参照。
 - 测试 18 条全绿；分页自检页 `tests/pager.selfcheck.html`（无头 Edge 跑，真书实测见 docs/v3.2-落实）
 
 **未完成**

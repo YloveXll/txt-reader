@@ -24,7 +24,12 @@ const S = {};
   });
   const json = JSON.stringify(backup);
   S.buildMs = Math.round(performance.now() - t0);
-  S.jsonMB = +(json.length / 1048576).toFixed(2);
+  // 体积必须按 UTF-8 字节量（Blob 真实大小）。用 json.length 是 UTF-16 码元数，
+  // 中文会少算 2/3——2026-12-03 报给 Ren 的 2.25MB 就是这么错出来的。
+  const bytes = new TextEncoder().encode(json).length;
+  S.jsonBytes = bytes;
+  S.jsonMB = +(bytes / 1048576).toFixed(2);
+  S.jsonMBByCodeUnit = +(json.length / 1048576).toFixed(2);
 
   const t1 = performance.now();
   const out = parseBackup(json);
