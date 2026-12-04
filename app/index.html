@@ -70,6 +70,20 @@
             color:#1f2933; background:#eef4ff; border-top:1px solid #cfdcf7; }
   #newver button { margin-left:8px; border:0; background:#2f6feb; color:#fff;
                    padding:5px 12px; border-radius:8px; font-size:13px; }
+  /* 4b：同步提示 / 冲突选择（自定义弹窗，能标出「更远的那条」） */
+  #syncask { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.35);
+             display:none; align-items:center; justify-content:center; padding:20px; }
+  #syncask.on { display:flex; }
+  #syncask .box { background:var(--bg); color:var(--fg); border-radius:12px; max-width:420px; width:100%;
+                  padding:18px; box-shadow:0 12px 40px rgba(0,0,0,.25);
+                  font:14px/1.6 "Microsoft YaHei UI",system-ui,sans-serif; }
+  #syncask .t { margin:0 0 6px; font-weight:600; }
+  #syncask .d { color:var(--dim); font-size:13px; line-height:1.7; white-space:pre-line; margin-bottom:14px; }
+  #syncask .d b { color:var(--fg); }
+  #syncask .acts { display:flex; gap:10px; justify-content:flex-end; }
+  #syncask button { border:1px solid var(--line); background:transparent; color:var(--fg);
+                    padding:8px 14px; border-radius:9px; font-size:14px; }
+  #syncask button.primary { background:#2f6feb; border-color:#2f6feb; color:#fff; }
 </style>
 </head>
 <body>
@@ -138,6 +152,11 @@
 <input id="impfile" type="file" accept=".json,application/json" hidden>
 
 <div id="hint"></div>
+<div id="syncask"><div class="box">
+  <p class="t" id="asktitle"></p>
+  <div class="d" id="askbody"></div>
+  <div class="acts"><button id="askB"></button><button id="askA" class="primary"></button></div>
+</div></div>
 <div id="newver">新版本已就绪，下次打开生效<button id="btnUpdate">立即更新</button></div>
 
 <script type="module">
@@ -265,6 +284,26 @@ function persist() {
 }
 
 /* ---------- 4b 自动同步（方案 v3 §9 / G15：只同步位置，密文上云） ---------- */
+
+/** 自定义两选一弹窗：返回 'a' | 'b' | null（点遮罩=取消） */
+function askTwo(title, bodyHtml, aLabel, bLabel) {
+  return new Promise(function (resolve) {
+    const wrap = document.getElementById('syncask');
+    document.getElementById('asktitle').textContent = title;
+    document.getElementById('askbody').innerHTML = bodyHtml;
+    const a = document.getElementById('askA'), b = document.getElementById('askB');
+    a.textContent = aLabel; b.textContent = bLabel;
+    function done(v) {
+      wrap.classList.remove('on');
+      a.onclick = b.onclick = wrap.onclick = null;
+      resolve(v);
+    }
+    a.onclick = function (e) { e.stopPropagation(); done('a'); };
+    b.onclick = function (e) { e.stopPropagation(); done('b'); };
+    wrap.onclick = function () { done(null); };
+    wrap.classList.add('on');
+  });
+}
 
 /** 同步服务地址（CloudBase HTTP 路由，部署后填这里；也支持 localStorage 覆盖便于联调） */
 const SYNC_ENDPOINT = '';
@@ -408,25 +447,35 @@ async function pullOnce() {
     });
     if (d.kind === 'same' || d.kind === 'behind' || d.kind === 'local-ahead') return;
     if (d.kind === 'conflict') {
-      const farther = d.highlight === 'remote' ? '手机/另一端点' : '本机';
-      const ok = window.confirm(
-        '两端都有新进度，位置不一样：\n\n' +
-        '远端：第 ' + (remote.chapterIndex + 1) + ' 章 / 偏移 ' + remote.offset + '\n' +
-        '本机：第 ' + (local.chapterIndex + 1) + ' 章 / 偏移 ' + local.offset + '\n\n' +
-        '默认选更远的一条（' + farther + '）。\n点「确定」= 跳到远端那条，点「取消」= 留在本机。'
+      const far = d.highlight === 'remote' ? 'remote' : 'local';
+      const line = function (who, pos) {
+        const t = '第 ' + (pos.chapterIndex + 1) + ' 章 · 偏移 ' + pos.offset;
+        return (who === far ? '<b>' : '') + t + (who === far ? '（更远）</b>' : '');
+      };
+      const pick = await askTwo(
+        '两端都有新进度',
+        '远端：' + line('remote', remote) + '\n本机：' + line('local', local) + '\n\n默认选更远的那条。',
+        far === 'remote' ? '接远端' : '留在本机',
+        far === 'remote' ? '留在本机' : '接远端'
       );
-      if (ok) { go(remote.chapterIndex, remote.offset); syncCfg.lastSyncAt = Date.now(); writeSyncCfg(); }
+      const goRemote = (pick === 'a' && far === 'remote') || (pick === 'b' && far === 'local');
+      if (goRemote) { go(remote.chapterIndex, remote.offset); syncCfg.lastSyncAt = Date.now(); writeSyncCfg(); }
       return;
     }
     if (d.kind === 'remote-ahead' && d.prompt) {
       const mins = Math.max(1, Math.round((Date.now() - (remote.updatedAt || Date.now())) / 60000));
-      if (window.confirm('接手机的位置（' + mins + ' 分钟前）？\n\n第 ' + (remote.chapterIndex + 1) + ' 章')) {
+      const pick = await askTwo(
+        '接手机的位置',
+        '另一次读到：第 ' + (remote.chapterIndex + 1) + ' 章 · 偏移 ' + remote.offset +
+          '\n上次更新：' + mins + ' 分钟前\n\n本机：第 ' + (local.chapterIndex + 1) + ' 章 · 偏移 ' + local.offset,
+        '接过去', '留在这里'
+      );
+      if (pick === 'a') {
         go(remote.chapterIndex, remote.offset);
         syncCfg.lastSyncAt = Date.now();
         writeSyncCfg();
       }
-    }
-  } catch (e) {
+    }  } catch (e) {
     /* 网络抖动不打扰阅读 */
   } finally {
     syncBusy = false;
