@@ -144,7 +144,7 @@
         placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴进度码」"
         style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.7.4</span>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.8.0</span>
       <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
@@ -170,7 +170,7 @@ import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, f
 import { decideSwipe } from '../src/swipe.js';
 import { generateCode, formatCode, normalizeCode, isValidCode, deriveKey, encryptPayload, decryptPayload, decideSync, makeDebouncer } from '../src/sync.js';
 
-const APP_VERSION = '0.7.4';
+const APP_VERSION = '0.8.0';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -305,8 +305,22 @@ function askTwo(title, bodyHtml, aLabel, bLabel) {
   });
 }
 
-/** 同步服务地址（CloudBase HTTP 路由，部署后填这里；也支持 localStorage 覆盖便于联调） */
-const SYNC_ENDPOINT = '';
+/**
+ * 同步服务地址：
+ *  - 从网关域名（…app.tcloudbase.com）打开 → 同源相对路径 /sync（换域名不用改代码）
+ *  - 从 CloudBase 静态托管域名（…tcloudbaseapp.com）打开 → 绝对地址；
+ *    该域名在网关跨域白名单里，实测预检 204、POST 200 且带 ACAO
+ *  - GitHub Pages（ylovexll.github.io）不在白名单，同步不可用，属已知限制（Ren 2026-12-04 裁定）
+ *  - localStorage['rd.sync.endpoint'] 可覆盖，便于联调
+ */
+const SYNC_ABS = 'https://reader-d8g4lhd5a34aa64d3-1549656129.ap-shanghai.app.tcloudbase.com/sync';
+function defaultSyncEndpoint() {
+  try {
+    if (location.hostname.endsWith('app.tcloudbase.com')) return '/sync';
+  } catch (e) {}
+  return SYNC_ABS;
+}
+const SYNC_ENDPOINT = defaultSyncEndpoint();
 const SYNC_STORE = 'rd.sync.v1';
 const SYNC_DEVICE = 'rd.device.v1';
 const SYNC_DEBOUNCE_MS = 3000;

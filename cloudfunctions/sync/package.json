@@ -1,6 +1,9 @@
-﻿{
-    "main":  "index.js",
-    "private":  true,
-    "name":  "sync",
-    "version":  "1.0.0"
+{
+  "name": "sync",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^4.0.0"
+  }
 }

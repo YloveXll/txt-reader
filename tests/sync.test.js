@@ -190,3 +190,13 @@ test('去抖：连续触发只执行最后一次', async () => {
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(n, 1);
 });
+
+test('决策：首次用码（lastSyncAt=0）不算冲突，按「远端更新」处理', () => {
+  const d = decideSync({
+    local: { chapterIndex: 0, offset: 0 }, localUpdatedAt: 999,
+    remote: { chapterIndex: 1, offset: 18000, updatedAt: 500 },
+    lastSyncAt: 0, screenChars: SCREEN
+  });
+  assert.equal(d.kind, 'remote-ahead');
+  assert.equal(d.prompt, true);      // 超过 1 屏才提示
+});

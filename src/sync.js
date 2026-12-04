@@ -187,7 +187,7 @@ export function decideSync(o) {
 
   if (cmp === 0) return { kind: 'same', prompt: false, highlight: null, distance: 0 };
 
-  if (remoteMoved && localMoved) {
+  if (remoteMoved && localMoved && Number(o.lastSyncAt) > 0) {
     return { kind: 'conflict', prompt: true, highlight: cmp > 0 ? 'remote' : 'local', distance };
   }
   if (cmp > 0) {

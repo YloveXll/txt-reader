@@ -173,13 +173,18 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 
 - 角色：**Ren** 出方案/数据结构/验收；**dsh** 实现与实测；**Miyazaki** 拍板 + 真机。
 - 每份报告三样：**提交号 + 方案版本 + 变更摘要**；数字变动必须交代出处（Ren 会复算）。
-- **固定条款**：收到 Ren 的裁定/通知 → 先回「是否认同」；认同就立刻开工；不认同就**立刻停手**、发邮件说明不认同哪条与原因，等 M
-24. **触摸手势判据只在 touchend 算一次**：早期在 touchmove 里预置「已用」标记，会把 touchend 的翻页整个吃掉（自测里表现为滑动完全不翻页）。一次手势天然只有一次 touchend，不需要额外加锁。
-25. **移动端点击分区不能留中间区**：手机上中间 1/3 太大、连点第二下就跳目录；0.7.4 改左右各半屏，目录只走按钮。滑块判据（最小 40px、横向主导 1.2 倍）在 src/swipe.js 里可调。iyazaki 裁决；不许一味接受、不许「先干再说」。
-26. **CloudBase 部署必须用官方 CLI，不要碰控制台上传**：体验版「上传文件夹」付费、「上传文件」也可能被判付费，且程序化点击进不去子目录（SPA 内部路由）。可行做法：`npx -y -p @cloudbase/cli@2 tcb hosting deploy <dist> / -e <envId>`，递归上传并自动保留 app/、src/ 结构；跑之前必须设 `USERPROFILE`/`HOME` 到可写目录（否则 EPERM），`npm_config_cache` 同理。首次要 `tcb login`（终端给用户码，在已登录腾讯云的浏览器里填码授权）。
-27. **云函数 V2 环境必须用 @cloudbase/cli@3（3.9.x）**：v2 CLI（2.12.x）只面向云函数 V1（SCF），对 V2 环境一律报 ResourceNotFound.Namespace（不是环境没开）。v3 才有 n / db / routes 等适配 V2 的子命令。
-28. **部署云函数前必须设三个环境变量**：USERPROFILE/HOME → 可写目录（否则 .config/.cloudbase EPERM）、TEMP/TMP → 可写目录（否则打包 .cloudbase_temp_* EPERM）、
-pm_config_cache → 可写目录。另外 V2 的 memorySize 只接受 1024/2048/3072/4096，1024 是最小档；--httpFn 会要求 scf_bootstrap（Web 函数形态），普通 HTTP 走 outes 或事件调用。
+- **固定条款**：收到 Ren 的裁定/通知 → 先回「是否认同」；认同就立刻开工；不认同就**立刻停手**、发邮件说明不认同哪条与原因，等 Miyazaki 裁决；不许一味接受、不许「先干再说」。
+
+### 补记坑（24–31，按时间顺序）
+
+24. **触摸手势判据只在 touchend 算一次**：早期在 touchmove 里预置「已用」标记，会把 touchend 的翻页整个吃掉（自测表现为滑动完全不翻页）。一次手势天然只有一次 touchend，不需要额外加锁。
+25. **移动端点击分区不能留中间区**：手机上中间 1/3 太大、连点第二下就跳目录；0.7.4 改左右各半屏，目录只走按钮。滑动判据（最小 40px、横向主导 1.2 倍）在 `src/swipe.js` 里可调。
+26. **CloudBase 静态托管部署必须用官方 CLI**：体验版「上传文件夹」付费、「上传文件」也可能被判付费，且程序化点击进不去子目录（SPA 内部路由）。做法：`npx -y -p @cloudbase/cli@3 tcb hosting deploy <dist> / -e <envId>`；跑之前把 `USERPROFILE`/`HOME`/`TEMP`/`TMP`/`npm_config_cache` 都指到可写目录（否则 EPERM）。首次 `tcb login`（终端给用户码，在已登录腾讯云的浏览器里填码授权）。
+27. **云函数 V2 环境必须用 `@cloudbase/cli@3`（3.9.x）**：v2 CLI（2.12.x）只面向云函数 V1（SCF），对 V2 环境一律报 `ResourceNotFound.Namespace`——不是环境没开。v3 才有 `fn`/`db`/`routes` 等适配 V2 的子命令。
+28. **部署云函数前的环境变量**：`USERPROFILE`/`HOME`、`TEMP`/`TMP`、`npm_config_cache` 全部指到可写目录，否则打包时报 `.cloudbase_temp_*` EPERM。V2 的 `memorySize` 只接受 1024/2048/3072/4096（1024 最小档）；`--httpFn` 会要求 `scf_bootstrap`（Web 函数形态），普通 HTTP 用 `routes` 或事件调用。
+29. **云函数 V2 环境的数据库是 PostgreSQL**：`app.database()`（文档型）会报 `This environment has no document database instance`，必须用 `app.rdb()`。建表：`tcb api tcb ExecutePGSql`（body 里 `{EnvId, Sql}`）；**DSH 里 PowerShell 会吞 JSON 引号**，改用 `node tools/runcli.js args.json`（node 直接 spawn `npx-cli.js`，避开 `.cmd` 的 EINVAL）。写入用 `rdb().from("progress").upsert(row,{onConflict:"id"})`，行里**不能带 `_id`**；查询 `select("*").eq("room_id", ...)`。
+30. **网关系统域名不能从 CLI 加路由**：`tcb routes add` 报 `is a system internal domain, manual creation or modification is not supported`，只能在控制台加。
+31. **跨域白名单已验证覆盖 `…tcloudbaseapp.com`**：从 CloudBase 静态托管域名调网关 `/sync`，预检 204 + ACAO、POST 200。只有 GitHub Pages（`ylovexll.github.io`）不在白名单，属已知限制（Ren 认可）。所以「同源 `/app` 路由」不是必需的，`SYNC_ENDPOINT` 用「网关域名走相对 `/sync`、托管域名走绝对地址」的分支即可。
 - 邮件：
   - 发给 Ren：`muse-for-miyazaki@muse.ai`（**直接发这里，不要回 QQ**）。DSH 邮件插件（Gmail 账号）已验证可发。
   - 备用：QQ `2232865878@qq.com` 走 `smtp.qq.com:587 + STARTTLS`（Ren 的方案包有时经 QQ 转来，正文有 `DSH-Key` 头）

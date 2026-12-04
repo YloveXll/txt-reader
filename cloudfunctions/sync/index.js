@@ -1,5 +1,5 @@
 /**
- * 4b 自动同步 · 云函数（CloudBase 云函数 V2，HTTP 云函数，Node.js 24）
+ * 4b 自动同步 · 云函数（CloudBase 云函数 V2，Node.js 24，HTTP 云函数）
  *
  * 职责（方案 v3 §9 / G15）：
  *  - 服务端只见密文：进度在客户端用 HKDF(code) 派生的密钥做 AES-GCM 加密后才上云
@@ -22,6 +22,9 @@ const WINDOW_MS = 60 * 1000;
 const PER_IP_LIMIT = 10;
 const PER_ROOM_LIMIT = 30;
 
+/** 集合名（每设备一条：_id = roomId + ':' + deviceId） */
+const COLLECTION = 'progress';
+
 // 进程内滑动窗口计数（V2 默认单实例多并发，冷启动会重置；够用且零依赖）
 const ipHits = new Map();
 const roomHits = new Map();
@@ -35,7 +38,7 @@ function rateLimit(map, key, limit, now) {
   return true;
 }
 
-/** roomId = HMAC-SHA256(SALT, code) 的十六进制前 32 位 */
+/** roomId = HMAC-SHA256(SALT, code) 的前 32 位十六进制 */
 function roomIdOf(code) {
   return crypto.createHmac('sha256', SALT).update(String(code)).digest('hex').slice(0, 32);
 }
@@ -64,21 +67,62 @@ function clientIp(event) {
   return h['x-forwarded-for'] || h['x-real-ip'] || (event.requestContext && event.requestContext.sourceIp) || 'unknown';
 }
 
-/** 内存兜底存储（仅在没配置数据库时用于联调；正式环境必须接数据库） */
-const memStore = new Map();
+/* ---------------- 存储：PostgreSQL（云函数 V2 环境只有 PG，没有文档型库） ---------------- */
 
-async function store() {
-  // 有 API Key 且装了 @cloudbase/node-sdk 4.x 时才接数据库；否则退化为内存（只用于联调）
+let rdbHandle = null;
+
+function rdb() {
+  if (rdbHandle !== null) return rdbHandle;
   try {
-    if (!process.env.CLOUDBASE_APIKEY) return null;
+    if (!process.env.CLOUDBASE_APIKEY) { rdbHandle = false; return false; }
     const tcb = require('@cloudbase/node-sdk');
     const app = tcb.init({ env: tcb.SYMBOL_CURRENT_ENV });
-    return app;
+    rdbHandle = app.rdb();
+    return rdbHandle;
   } catch (e) {
-    return null;
+    rdbHandle = false;
+    return false;
   }
 }
 
+/** 内存兜底：仅在没有 API Key 时用于本地联调 */
+const memStore = new Map();
+
+async function saveRecord(rec) {
+  const db = rdb();
+  if (!db) { memStore.set(rec._id, rec); return 'memory'; }
+  const row = {
+    id: rec._id,
+    room_id: rec.roomId,
+    device_id: rec.deviceId,
+    blob: rec.blob,
+    updated_at: rec.updatedAt,
+    label: rec.label || '',
+    server_at: rec.serverAt
+  };
+  // PostgREST 风格：主键冲突即更新
+  const { error } = await db.from('progress').upsert(row, { onConflict: 'id' });
+  if (error) throw new Error(JSON.stringify(error).slice(0, 200));
+  return 'db';
+}
+
+async function loadRecords(roomId) {
+  const db = rdb();
+  if (!db) {
+    const out = [];
+    for (const rec of memStore.values()) if (rec.roomId === roomId) out.push(rec);
+    return { source: 'memory', records: out };
+  }
+  const { data, error } = await db.from('progress').select('*').eq('room_id', roomId).limit(20);
+  if (error) throw new Error(JSON.stringify(error).slice(0, 200));
+  const records = (data || []).map(function (r) {
+    return {
+      roomId: r.room_id, deviceId: r.device_id, blob: r.blob,
+      updatedAt: r.updated_at, label: r.label, serverAt: r.server_at
+    };
+  });
+  return { source: 'db', records };
+}
 exports.main = async (event) => {
   const now = Date.now();
   const ip = clientIp(event);
@@ -91,7 +135,9 @@ exports.main = async (event) => {
   if (!body || typeof body !== 'object') return json(400, { ok: false, error: 'bad_body' });
   if (!body.action) return json(400, { ok: false, error: 'missing_action' });
 
-  if (body.action === 'hello') return json(200, { ok: true, fn: 'sync', v: 1, now });
+  if (body.action === 'hello') {
+    return json(200, { ok: true, fn: 'sync', v: 3, storage: rdb() ? 'db' : 'memory', now });
+  }
 
   const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
   if (!code) return json(400, { ok: false, error: 'missing_code' });
@@ -101,26 +147,36 @@ exports.main = async (event) => {
     return json(429, { ok: false, error: 'rate_limited_room' });
   }
 
-  if (body.action === 'put') {
-    const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : '';
-    const blob = body.blob;
-    if (!deviceId || !blob) return json(400, { ok: false, error: 'missing_fields' });
-    const rec = {
-      roomId,
-      deviceId,
-      blob,                                   // 只有密文，服务端看不懂
-      updatedAt: Number(body.updatedAt) || now,
-      label: typeof body.label === 'string' ? body.label.slice(0, 32) : '',
-      serverAt: now
-    };
-    memStore.set(roomId + ':' + deviceId, rec);
-    return json(200, { ok: true, roomId, deviceId, serverAt: now });
-  }
+  try {
+    if (body.action === 'put') {
+      const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 64) : '';
+      const blob = body.blob;
+      if (!deviceId || !blob) return json(400, { ok: false, error: 'missing_fields' });
+      const rec = {
+        _id: roomId + ':' + deviceId,
+        roomId,
+        deviceId,
+        blob,                                   // 只有密文，服务端看不懂
+        updatedAt: Number(body.updatedAt) || now,
+        label: typeof body.label === 'string' ? body.label.slice(0, 32) : '',
+        serverAt: now
+      };
+      const where = await saveRecord(rec);
+      return json(200, { ok: true, roomId, deviceId, serverAt: now, storage: where });
+    }
 
-  if (body.action === 'get') {
-    const out = [];
-    for (const rec of memStore.values()) if (rec.roomId === roomId) out.push(rec);
-    return json(200, { ok: true, roomId, records: out });
+    if (body.action === 'get') {
+      const r = await loadRecords(roomId);
+      const records = (r.records || []).map(function (x) {
+        return {
+          roomId: x.roomId, deviceId: x.deviceId, blob: x.blob,
+          updatedAt: x.updatedAt, label: x.label, serverAt: x.serverAt
+        };
+      });
+      return json(200, { ok: true, roomId, records, storage: r.source });
+    }
+  } catch (e) {
+    return json(500, { ok: false, error: 'storage_error', detail: String((e && e.message) || e).slice(0, 200) });
   }
 
   return json(400, { ok: false, error: 'unknown_action' });
