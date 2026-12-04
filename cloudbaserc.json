@@ -1,0 +1,15 @@
+{
+  "version": "2.0",
+  "envId": "reader-d8g4lhd5a34aa64d3",
+  "functionRoot": "./cloudfunctions",
+  "functions": [
+    {
+      "name": "sync",
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "timeout": 20,
+      "memorySize": 1024,
+      "description": "txt-reader 4b 自动同步：HMAC roomId + 密文存储 + 限速"
+    }
+  ]
+}
