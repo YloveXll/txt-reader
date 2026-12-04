@@ -1,6 +1,6 @@
 # 交接单（新会话从这里开始读）
 
-> 最后更新：2026-12-03 23:57，0.7.4 已部署到 CloudBase 正式入口（改用 tcb CLI），应用版本 **0.7.4**
+> 最后更新：2026-12-04 23:35，4b 自动同步进行中（客户端+云函数已就绪，等 API Key 与 HTTP 域名），应用版本 **0.7.4**
 > 这份文件存在的唯一目的：让一个**没有任何上下文的新会话**在五分钟内接手本项目。
 
 ---
@@ -62,6 +62,7 @@ src/decode.js        编码判定：整本严格 utf-8 → 失败才 gb18030
 src/store.js         IndexedDB：book / pos / cfg / snaps
 src/backup.js        导出整库 / 导入整库（schema 校验，纯函数）
 src/snaps.js         最近 5 条位置快照（去抖、上限、文案，纯函数）
+src/sync.js          4b 同步：同步码(Crockford Base32)/HKDF+AES-GCM/冲突决策/去抖（纯函数）
 src/rdcode.js        进度码编解码：crc32 / simhash32 / titleSeqRoot / anchorHash（纯函数）
 manifest.webmanifest PWA 清单（start_url/scope 用相对路径）
 sw.js                Service Worker（导航网络优先、静态缓存优先、清旧缓存；VERSION 必须跟 APP_VERSION 一起 bump）
@@ -69,6 +70,8 @@ icon-180.png / icon-512.png
 tools/serve.js       本地静态服务器（含 .webmanifest MIME）
 tools/diag-split.js  全书诊断（读 argv[2] / BOOK_PATH）
 tools/perf/          首屏排版耗时测量台（server.js + index.html，见 docs/性能基线-大章首屏-2026-12-03.md）
+cloudfunctions/sync/ 4b 云函数（云函数 V2 / Nodejs24.11）：HMAC roomId + 限速 + put/get
+cloudbaserc.json     云函数部署配置（envId + functions[].memorySize，V2 只接受 1024/2048/3072/4096）
 tools/build-dist.js  打包部署产物到 dist/（14 文件 92.9KB，统一 LF、自动查根路径引用）
 tests/*.test.js      五套单测（node:test，59 条）
 tests/*.selfcheck.html  真书自检页：pager（分页往返）/ window（章末无缝 13 项）/ backup（整库往返）/ pwa（manifest+SW）
@@ -168,6 +171,9 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 24. **触摸手势判据只在 touchend 算一次**：早期在 touchmove 里预置「已用」标记，会把 touchend 的翻页整个吃掉（自测里表现为滑动完全不翻页）。一次手势天然只有一次 touchend，不需要额外加锁。
 25. **移动端点击分区不能留中间区**：手机上中间 1/3 太大、连点第二下就跳目录；0.7.4 改左右各半屏，目录只走按钮。滑块判据（最小 40px、横向主导 1.2 倍）在 src/swipe.js 里可调。iyazaki 裁决；不许一味接受、不许「先干再说」。
 26. **CloudBase 部署必须用官方 CLI，不要碰控制台上传**：体验版「上传文件夹」付费、「上传文件」也可能被判付费，且程序化点击进不去子目录（SPA 内部路由）。可行做法：`npx -y -p @cloudbase/cli@2 tcb hosting deploy <dist> / -e <envId>`，递归上传并自动保留 app/、src/ 结构；跑之前必须设 `USERPROFILE`/`HOME` 到可写目录（否则 EPERM），`npm_config_cache` 同理。首次要 `tcb login`（终端给用户码，在已登录腾讯云的浏览器里填码授权）。
+27. **云函数 V2 环境必须用 @cloudbase/cli@3（3.9.x）**：v2 CLI（2.12.x）只面向云函数 V1（SCF），对 V2 环境一律报 ResourceNotFound.Namespace（不是环境没开）。v3 才有 n / db / routes 等适配 V2 的子命令。
+28. **部署云函数前必须设三个环境变量**：USERPROFILE/HOME → 可写目录（否则 .config/.cloudbase EPERM）、TEMP/TMP → 可写目录（否则打包 .cloudbase_temp_* EPERM）、
+pm_config_cache → 可写目录。另外 V2 的 memorySize 只接受 1024/2048/3072/4096，1024 是最小档；--httpFn 会要求 scf_bootstrap（Web 函数形态），普通 HTTP 走 outes 或事件调用。
 - 邮件：
   - 发给 Ren：`muse-for-miyazaki@muse.ai`（**直接发这里，不要回 QQ**）。DSH 邮件插件（Gmail 账号）已验证可发。
   - 备用：QQ `2232865878@qq.com` 走 `smtp.qq.com:587 + STARTTLS`（Ren 的方案包有时经 QQ 转来，正文有 `DSH-Key` 头）
