@@ -114,6 +114,15 @@
     <div class="row"><span>常亮</span><div class="seg">
       <button id="btnWake">开</button></div><span class="val" id="wakes"></span></div>
     <div class="row"><span>数据保护</span><span id="persist" style="width:auto;color:var(--fg)">—</span></div>
+    <div class="row"><span>自动同步</span><div class="seg">
+      <button id="btnSyncGen">生成同步码</button><button id="btnSyncUse">用这个码</button></div></div>
+    <div class="row" style="align-items:flex-start"><span>同步码</span>
+      <input id="syncbox" spellcheck="false" autocomplete="off"
+        placeholder="26 位同步码，可带 - 分组；生成后自动填入"
+        style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg)"></div>
+    <div class="row"><span>同步状态</span><span id="syncstat" style="width:auto;color:var(--fg)">未启用</span></div>
+    <div class="row" style="color:var(--dim);font-size:12px;line-height:1.5;padding-top:0">
+      只同步「读到哪」，字号/背景这些设置不同步。同步码是唯一凭证，别丢；换码后旧码作废。</div>
     <div class="row"><span>进度码</span><div class="seg">
       <button id="btnCopyCode">复制进度码</button><button id="btnPasteCode">粘贴进度码</button></div></div>
     <div class="row" style="align-items:flex-start"><span>码</span>
@@ -140,6 +149,7 @@ import { buildBackup, parseBackup } from '../src/backup.js';
 import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, findChapter } from '../src/rdcode.js';
 import { decideSwipe } from '../src/swipe.js';
+import { generateCode, formatCode, normalizeCode, isValidCode, deriveKey, encryptPayload, decryptPayload, decideSync, makeDebouncer } from '../src/sync.js';
 
 const APP_VERSION = '0.7.4';
 
@@ -250,7 +260,214 @@ function persist() {
   // v3.2 条7：本版起偏移一律写 "char"（行首字偏移，UTF-16 码元）
   savePosition(rec).catch(function () {});
   rememberSnap(rec);
+  lastSavedAt = rec.at;
+  scheduleUpload(rec);
 }
+
+/* ---------- 4b 自动同步（方案 v3 §9 / G15：只同步位置，密文上云） ---------- */
+
+/** 同步服务地址（CloudBase HTTP 路由，部署后填这里；也支持 localStorage 覆盖便于联调） */
+const SYNC_ENDPOINT = '';
+const SYNC_STORE = 'rd.sync.v1';
+const SYNC_DEVICE = 'rd.device.v1';
+const SYNC_DEBOUNCE_MS = 3000;
+
+let syncCfg = readSyncCfg();
+let lastSavedAt = 0;
+let syncKey = null;
+let syncBusy = false;
+
+function readSyncCfg() {
+  try {
+    const raw = localStorage.getItem(SYNC_STORE);
+    if (!raw) return { code: '', lastSyncAt: 0 };
+    const o = JSON.parse(raw);
+    return { code: normalizeCode(o.code || ''), lastSyncAt: Number(o.lastSyncAt) || 0 };
+  } catch (e) { return { code: '', lastSyncAt: 0 }; }
+}
+
+function writeSyncCfg() {
+  try { localStorage.setItem(SYNC_STORE, JSON.stringify(syncCfg)); } catch (e) {}
+}
+
+function deviceId() {
+  let id = '';
+  try { id = localStorage.getItem(SYNC_DEVICE) || ''; } catch (e) {}
+  if (!id) {
+    const b = new Uint8Array(6);
+    crypto.getRandomValues(b);
+    id = 'd' + Array.from(b).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+    try { localStorage.setItem(SYNC_DEVICE, id); } catch (e) {}
+  }
+  return id;
+}
+
+function syncBase() {
+  let ep = SYNC_ENDPOINT;
+  try { ep = localStorage.getItem('rd.sync.endpoint') || ep; } catch (e) {}
+  return String(ep || '').replace(/\/+$/, '');
+}
+
+function setSyncStatus(text) {
+  const el = document.getElementById('syncstat');
+  if (el) el.textContent = text;
+}
+
+function fmtTime(ms) {
+  if (!ms) return '—';
+  const d = new Date(ms);
+  const p = function (n) { return String(n).padStart(2, '0'); };
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function refreshSyncUI() {
+  const box = document.getElementById('syncbox');
+  if (box && document.activeElement !== box) box.value = syncCfg.code ? formatCode(syncCfg.code) : '';
+  if (!syncCfg.code) { setSyncStatus('未启用'); return; }
+  if (!syncBase()) { setSyncStatus('已填码，但服务地址未配置'); return; }
+  setSyncStatus('已启用 · 上次同步 ' + fmtTime(syncCfg.lastSyncAt));
+}
+
+async function syncEnsureKey() {
+  if (!syncCfg.code) return null;
+  if (!syncKey) syncKey = await deriveKey(syncCfg.code);
+  return syncKey;
+}
+
+async function syncCall(action, extra) {
+  const base = syncBase();
+  if (!base || !syncCfg.code) return null;
+  const body = Object.assign({ action: action, code: formatCode(syncCfg.code) }, extra || {});
+  const r = await fetch(base, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+/** 位置变化后去抖上报（复用 persist 的触发点） */
+const scheduleUpload = makeDebouncer(function (rec) {
+  uploadPos(rec).catch(function () {});
+}, SYNC_DEBOUNCE_MS);
+
+async function uploadPos(rec) {
+  if (!syncCfg.code || !book || syncBusy) return;
+  const key = await syncEnsureKey();
+  if (!key) return;
+  try {
+    syncBusy = true;
+    const box = await encryptPayload(key, {
+      chapterIndex: rec.chapterIndex,
+      offset: rec.offset,
+      at: rec.at,
+      bookSig: book.sig || ''
+    });
+    await syncCall('put', { deviceId: deviceId(), blob: box, updatedAt: rec.at });
+    syncCfg.lastSyncAt = Date.now();
+    writeSyncCfg();
+    refreshSyncUI();
+  } catch (e) {
+    setSyncStatus('上报失败：' + e.message);
+  } finally {
+    syncBusy = false;
+  }
+}
+
+/** 打开书 / 回到前台时拉一次，按 decideSync 决定是否提示 */
+async function pullOnce() {
+  if (!syncCfg.code || !book || syncBusy) return;
+  const key = await syncEnsureKey();
+  if (!key) return;
+  try {
+    syncBusy = true;
+    const res = await syncCall('get', {});
+    if (!res || !res.ok) return;
+    const me = deviceId();
+    const others = (res.records || []).filter(function (r) { return r.deviceId !== me; });
+    if (!others.length) return;
+    // 取更新的一条
+    others.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    let remote = null;
+    for (const r of others) {
+      try {
+        const pos = await decryptPayload(key, r.blob);
+        remote = Object.assign({}, pos, { deviceId: r.deviceId, updatedAt: r.updatedAt });
+        break;
+      } catch (e) { /* 密钥不对（换了码）就跳过 */ }
+    }
+    if (!remote) return;
+    const local = { chapterIndex: reader.chapterIndex, offset: reader.position().off };
+    const d = decideSync({
+      local: local,
+      localUpdatedAt: lastSavedAt,
+      remote: remote,
+      lastSyncAt: syncCfg.lastSyncAt,
+      screenChars: charsPerScreen()
+    });
+    if (d.kind === 'same' || d.kind === 'behind' || d.kind === 'local-ahead') return;
+    if (d.kind === 'conflict') {
+      const farther = d.highlight === 'remote' ? '手机/另一端点' : '本机';
+      const ok = window.confirm(
+        '两端都有新进度，位置不一样：\n\n' +
+        '远端：第 ' + (remote.chapterIndex + 1) + ' 章 / 偏移 ' + remote.offset + '\n' +
+        '本机：第 ' + (local.chapterIndex + 1) + ' 章 / 偏移 ' + local.offset + '\n\n' +
+        '默认选更远的一条（' + farther + '）。\n点「确定」= 跳到远端那条，点「取消」= 留在本机。'
+      );
+      if (ok) { go(remote.chapterIndex, remote.offset); syncCfg.lastSyncAt = Date.now(); writeSyncCfg(); }
+      return;
+    }
+    if (d.kind === 'remote-ahead' && d.prompt) {
+      const mins = Math.max(1, Math.round((Date.now() - (remote.updatedAt || Date.now())) / 60000));
+      if (window.confirm('接手机的位置（' + mins + ' 分钟前）？\n\n第 ' + (remote.chapterIndex + 1) + ' 章')) {
+        go(remote.chapterIndex, remote.offset);
+        syncCfg.lastSyncAt = Date.now();
+        writeSyncCfg();
+      }
+    }
+  } catch (e) {
+    /* 网络抖动不打扰阅读 */
+  } finally {
+    syncBusy = false;
+  }
+}
+
+/** 一屏大约多少字（用当前排版实测一页的字符数） */
+function charsPerScreen() {
+  try {
+    const per = reader.pagesPerView || 1;
+    const pages = Math.max(1, reader.pageCount);
+    const ch = reader.chapters[reader.chapterIndex];
+    const total = ch ? ch.end - ch.start : 0;
+    if (!total || pages < 2) return 600;
+    return Math.max(200, Math.round((total / pages) * per));
+  } catch (e) { return 600; }
+}
+
+document.getElementById('btnSyncGen').addEventListener('click', function () {
+  const code = generateCode();
+  syncCfg = { code: code, lastSyncAt: 0 };
+  syncKey = null;
+  writeSyncCfg();
+  refreshSyncUI();
+  hint('已生成新同步码（换码后旧码作废）。把它记下来，另一端填同一个码。', 9000);
+});
+
+document.getElementById('btnSyncUse').addEventListener('click', function () {
+  const box = document.getElementById('syncbox');
+  const raw = box ? box.value : '';
+  if (!isValidCode(raw)) { hint('同步码不对：应为 26 位（可带 - 分组）', 7000); return; }
+  syncCfg = { code: normalizeCode(raw), lastSyncAt: 0 };
+  syncKey = null;
+  writeSyncCfg();
+  refreshSyncUI();
+  hint('已启用自动同步（只同步位置）。', 6000);
+  pullOnce();
+});
+
+refreshSyncUI();
+
 
 /* ---------- 最近 5 条位置快照（v3 A10，规则在 src/snaps.js） ---------- */
 let snaps = [];
@@ -329,6 +546,8 @@ document.getElementById('btnWake').addEventListener('click', function () {
 });
 
 document.addEventListener('visibilitychange', function () {
+  // 4b：回到前台拉一次
+  if (document.visibilityState === 'visible' && book) pullOnce();
   if (document.visibilityState === 'visible' && wakeWanted && !wakeLock) acquireWake();
 });
 
@@ -354,6 +573,8 @@ function openBook(name, text, encoding, chapters, pos) {
   const idx = pos && typeof pos.chapterIndex === 'number' ? Math.min(pos.chapterIndex, chapters.length - 1) : 0;
   go(idx, pos ? pos.offset : 0);
   buildToc();
+  // 4b：打开书后拉一次远端位置（只提示、不静默跳）
+  setTimeout(function () { pullOnce(); }, 1200);
 }
 
 document.getElementById('file').addEventListener('change', function (e) {
