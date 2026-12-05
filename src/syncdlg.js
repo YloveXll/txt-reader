@@ -258,6 +258,7 @@ export function createSyncSheet(opts = {}) {
   let resolveFn = null;
   let openData = null;
   let dragState = null;
+  let lastTarget = null;
 
   function build() {
     if (root) return root;
@@ -454,9 +455,12 @@ export function createSyncSheet(opts = {}) {
     badge.hidden = false;
     (farRow === 'mine' ? mineRow : leadRow).querySelector('.main').appendChild(badge);
 
-    const farChapter = (Number(farDev.chapter) || 0) + 1;
+    // 修复包 v1 · 第 9 项：按钮文案与点击动作用**同一个 target**，不许各算各的
+    const targetChapter = data.target && typeof data.target.chapterIndex === 'number'
+      ? data.target.chapterIndex
+      : (Number(farDev.chapter) || 0);
     const myChapter = (Number(me.chapter) || 0) + 1;
-    $('.primary').textContent = '接着读第 ' + farChapter + ' 章';
+    $('.primary').textContent = '接着读第 ' + (targetChapter + 1) + ' 章';
     $('.secondary').textContent = '就停在第 ' + myChapter + ' 章';
 
     const hintEl = $('.hint');
@@ -470,12 +474,13 @@ export function createSyncSheet(opts = {}) {
     }
 
     root.classList.add('on');
+    lastTarget = data.target || null;
     return new Promise((resolve) => { resolveFn = resolve; });
   }
 
   function close() { finish('stay'); }
 
-  return { open, close, get element() { return root; }, get data() { return openData; } };
+  return { open, close, get element() { return root; }, get data() { return openData; }, get target() { return lastTarget; } };
 }
 
 /* ---------------- 玻璃 toast ---------------- */

@@ -187,7 +187,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.9.2</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.9.3</span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -215,7 +215,7 @@ import { displayBookName } from '../src/bookname.js';
 import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 
-const APP_VERSION = '0.9.2';
+const APP_VERSION = '0.9.3';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -364,6 +364,7 @@ let syncCfg = readSyncCfg();
 let lastSavedAt = 0;
 let syncKey = null;
 let syncBusy = false;
+let syncSwitch = null;
 let heartbeatTimer = 0;
 const syncSheet = createSyncSheet();
 
@@ -484,6 +485,16 @@ function startHeartbeat() {
   }, SYNC_SPEC.heartbeatMs);
 }
 
+/* B8：自动同步总开关（关掉后不上报也不拉取，同步码保留） */
+const SYNC_ENABLED = 'rd.sync.enabled.v1';
+function syncEnabled() {
+  try { return localStorage.getItem(SYNC_ENABLED) !== '0'; } catch (e) { return true; }
+}
+function setSyncEnabled(v) {
+  try { localStorage.setItem(SYNC_ENABLED, v ? '1' : '0'); } catch (e) {}
+  refreshSyncUI();
+}
+
 async function syncEnsureKey() {
   if (!syncCfg.code) return null;
   if (!syncKey) syncKey = await deriveKey(syncCfg.code);
@@ -595,57 +606,68 @@ function charsPerScreen() {
 async function showSyncSheet(local, remote, decision) {
   const remoteChapter = Number(remote.chapterIndex) || 0;
   const localChapter = Number(local.chapterIndex) || 0;
-  // 「领先」只决定徽标与跳转目标，不再用来替换行内数据（修复包 v1 · A2）
   const farIsRemote = decision.highlight !== 'local';
+  // 第 9 项：文案、徽标、点击动作共用这一个 target
+  const target = farIsRemote
+    ? { chapterIndex: remoteChapter, offset: Number(remote.offset) || 0 }
+    : { chapterIndex: localChapter, offset: Number(local.offset) || 0 };
 
   const count = hintCount();
-  bumpHintCount();                       // §9：弹窗出现即 +1，与选择结果无关
+  bumpHintCount();
 
   const pick = await syncSheet.open({
-    bookTitle: displayBookName(book && book.name),   // A4：清洗后的书名
+    bookTitle: displayBookName(book && book.name),
     remote: {
       name: String(remote.deviceName || '另一台设备').slice(0, 20),
-      kind: remote.kind === 'desktop' ? 'desktop' : 'phone',   // A1：旧记录无 kind 时兜底 phone
+      kind: remote.kind === 'desktop' ? 'desktop' : 'phone',
       chapter: remoteChapter,
       lastSeen: remote.lastSeen || remote.updatedAt || Date.now()
     },
-    me: {
-      name: deviceName(),
-      kind: deviceKind(navigator.userAgent),
-      chapter: localChapter
-    },
+    me: { name: deviceName(), kind: deviceKind(navigator.userAgent), chapter: localChapter },
     farther: farIsRemote ? 'remote' : 'local',
+    target: target,
     hintCount: count
   });
 
-  const targetChapter = farIsRemote ? remoteChapter : localChapter;
-  if (pick === 'adopt' && farIsRemote) {
-    go(remote.chapterIndex, remote.offset);
-    syncCfg.lastSyncAt = Date.now();
-    writeSyncCfg();
-    showToast('书页已翻至第 ' + (remoteChapter + 1) + ' 章');
+  if (pick === 'adopt') {
+    await adoptTarget(target);
+    showToast('书页已翻至第 ' + (target.chapterIndex + 1) + ' 章');
   } else {
     showToast('书页停在第 ' + (localChapter + 1) + ' 章');
   }
 }
 
-/* B8：自动同步总开关（关掉后不上报也不拉取，同步码保留） */
-const SYNC_ENABLED = 'rd.sync.enabled.v1';
-function syncEnabled() {
-  try { return localStorage.getItem(SYNC_ENABLED) !== '0'; } catch (e) { return true; }
+/**
+ * 第 9 项：adopt 落地的结构性修复。
+ * 只在 go() 里调一次 render 不够稳（弹窗关闭瞬间布局可能还没稳、或后续 relayout 把它冲掉），
+ * 所以这里「跳完就地校验」：章号或章内偏移对不上就重跳，最多三次，并把结果记到 localStorage 便于追。
+ */
+async function adoptTarget(target) {
+  const wantCh = target.chapterIndex;
+  const wantOff = target.offset;
+  let landedOk = false;
+  let lastGot = null;
+  // 递增延迟：40ms（下一帧后）、150ms、400ms（弹窗退场 280ms 之后仍在窗口内）
+  const waits = [40, 150, 400];
+  for (let attempt = 0; attempt < 3 && !landedOk; attempt++) {
+    go(wantCh, wantOff);
+    await new Promise(function (r) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { setTimeout(r, waits[attempt] || 400); });
+      });
+    });
+    const pos = reader.position();
+    lastGot = { ch: reader.chapterIndex, off: pos.off };
+    // 只以「章」判定成功：章内偏移被 clamp 到章末是排版正常行为（远端 offset 可能属于另一章的长度）
+    landedOk = reader.chapterIndex === wantCh;
+    if (!landedOk) {
+      try { localStorage.setItem('rd.sync.adoptRetry', JSON.stringify({ at: Date.now(), wantCh: wantCh, wantOff: wantOff, gotCh: lastGot.ch, gotOff: lastGot.off, attempt: attempt })); } catch (e) {}
+    }
+  }
+  try { localStorage.setItem('rd.sync.adoptLast', JSON.stringify({ at: Date.now(), wantCh: wantCh, wantOff: wantOff, gotCh: lastGot && lastGot.ch, gotOff: lastGot && lastGot.off, ok: landedOk })); } catch (e) {}
+  return landedOk;
 }
-function setSyncEnabled(v) {
-  try { localStorage.setItem(SYNC_ENABLED, v ? '1' : '0'); } catch (e) {}
-  refreshSyncUI();
-}
-let syncSwitch = null;
 
-syncSwitch = createSwitch({
-  on: syncEnabled(),
-  onChange: function (v) { setSyncEnabled(v); }
-});
-document.getElementById('syncSwitch').appendChild(syncSwitch.el);
-refreshSyncUI();
 
 document.getElementById('btnSyncGen').addEventListener('click', function () {
   const code = generateCode();
@@ -1226,6 +1248,13 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
     openBook(b.name, b.text, b.encoding, b.chapters, pos);
   }
 })();
+/* B8：把两个液态玻璃开关挂上去（放在脚本末尾，DOM 与函数都已就绪） */
+syncSwitch = createSwitch({
+  on: syncEnabled(),
+  onChange: function (v) { setSyncEnabled(v); }
+});
+document.getElementById('syncSwitch').appendChild(syncSwitch.el);
+refreshSyncUI();
 </script>
 </body>
 </html>
