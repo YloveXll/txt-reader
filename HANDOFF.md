@@ -190,6 +190,8 @@ docs/                方案 v3、v3.1 落实、v3.2 落实、修复记录、4a �
 25. **移动端点击分区不能留中间区**：手机上中间 1/3 太大、连点第二下就跳目录；0.7.4 改左右各半屏，目录只走按钮。滑动判据（最小 40px、横向主导 1.2 倍）在 `src/swipe.js` 里可调。
 26. **CloudBase 静态托管部署必须用官方 CLI**：体验版「上传文件夹」付费、「上传文件」也可能被判付费，且程序化点击进不去子目录（SPA 内部路由）。做法：`npx -y -p @cloudbase/cli@3 tcb hosting deploy <dist> / -e <envId>`；跑之前把 `USERPROFILE`/`HOME`/`TEMP`/`TMP`/`npm_config_cache` 都指到可写目录（否则 EPERM）。首次 `tcb login`（终端给用户码，在已登录腾讯云的浏览器里填码授权）。
 27. **云函数 V2 环境必须用 `@cloudbase/cli@3`（3.9.x）**：v2 CLI（2.12.x）只面向云函数 V1（SCF），对 V2 环境一律报 `ResourceNotFound.Namespace`——不是环境没开。v3 才有 `fn`/`db`/`routes` 等适配 V2 的子命令。
+32. **写样式别只写「在线」态**：0.9.0 的呼吸灯只写了 `.dot.on` 规则，`.dot.off` 一行没有、`#DD6A5F` 全仓 0 次，结果离线灯完全不可见；同时本机行复用了对方的 `online` 变量，对方离线时本机行会跟着变红。教训：**成对状态必须成对写规则**，并且用单测把颜色/透明度数值钉住（`tests/syncdlg.test.js` 现有 3 条断言样式文本里有 `.dot.off` 与具体色值）。
+33. **报告口径必须对着代码核一遍再发**：0.9.0 的完成报告里写了「离线 animation:none、opacity .6/.18、色 #DD6A5F」，但代码里根本没有这段——Ren 拿代码一对就抓到了。规矩：**凡是报告里出现的行为描述，发信前用 grep/实测验证一次**，不许凭实现意图写结论。
 28. **部署云函数前的环境变量**：`USERPROFILE`/`HOME`、`TEMP`/`TMP`、`npm_config_cache` 全部指到可写目录，否则打包时报 `.cloudbase_temp_*` EPERM。V2 的 `memorySize` 只接受 1024/2048/3072/4096（1024 最小档）；`--httpFn` 会要求 `scf_bootstrap`（Web 函数形态），普通 HTTP 用 `routes` 或事件调用。
 29. **云函数 V2 环境的数据库是 PostgreSQL**：`app.database()`（文档型）会报 `This environment has no document database instance`，必须用 `app.rdb()`。建表：`tcb api tcb ExecutePGSql`（body 里 `{EnvId, Sql}`）；**DSH 里 PowerShell 会吞 JSON 引号**，改用 `node tools/runcli.js args.json`（node 直接 spawn `npx-cli.js`，避开 `.cmd` 的 EINVAL）。写入用 `rdb().from("progress").upsert(row,{onConflict:"id"})`，行里**不能带 `_id`**；查询 `select("*").eq("room_id", ...)`。
 30. **网关系统域名不能从 CLI 加路由**：`tcb routes add` 报 `is a system internal domain, manual creation or modification is not supported`，只能在控制台加。
