@@ -29,3 +29,26 @@ test('悬浮面板：手机边距 12、电脑居中 440', () => {
   assert.equal(PANEL.margin, 12);
   assert.equal(PANEL.floatWidthPx, 440);
 });
+
+/* 回归：滑钮两端贴合（0% 左缘贴轨道左、100% 右缘贴轨道右 + 填充满格） */
+import { knobCenterFor, fillWidthFor, DROPLET } from '../src/slider.js';
+
+test('滑钮几何：0% 左缘贴左、100% 右缘贴右', () => {
+  const W = 389;
+  const size = DROPLET.size;
+  const c0 = knobCenterFor(0, W);
+  assert.equal(c0, size / 2);
+  assert.equal(c0 - size / 2, 0);              // 左缘 = 0
+  const c1 = knobCenterFor(1, W);
+  assert.equal(c1, size / 2 + (W - size));
+  assert.equal(c1 + size / 2, W);              // 右缘 = 轨道宽
+  const mid = knobCenterFor(0.5, W);
+  assert.ok(mid > c0 && mid < c1);
+});
+
+test('滑钮几何：100% 填充满格，其余到圆心', () => {
+  const W = 389;
+  assert.equal(fillWidthFor(1, W), W);
+  assert.equal(fillWidthFor(0, W), DROPLET.size / 2);
+  assert.ok(fillWidthFor(0.5, W) < W);
+});

@@ -251,6 +251,7 @@ export function createPanels(opts = {}) {
 
   function close() {
     if (!root.classList.contains('on')) return;
+    if (typeof opts.onClose === 'function') opts.onClose();
     root.classList.add('closing');
     setTimeout(function () {
       root.classList.remove('on', 'closing');
@@ -479,8 +480,16 @@ export function createPanels(opts = {}) {
     $f('.inner').classList.toggle('pb12', title === '进度');
     const body = $f('.fbody');
     body.textContent = '';
-    build(body);
+    // 先让面板可见（此时透明度 0），下一帧再构建内容：
+    // 否则 display:none 时滑钮量到轨道宽 0，会先画成 0 再被纠正（「先显示 0 再跳到保存值」）
     floatRoot.classList.add('on');
+    requestAnimationFrame(function () {
+      build(body);
+      const drops = floatRoot.querySelectorAll('.rd-drop-track');
+      Array.prototype.forEach.call(drops, function (el) {
+        if (el.__rdDrop && typeof el.__rdDrop.refresh === 'function') el.__rdDrop.refresh();
+      });
+    });
     if (!floatGlassReady) {
       try { initGlass({ root: floatRoot }); } catch (e) {}
       floatGlassReady = true;
@@ -504,6 +513,7 @@ export function createPanels(opts = {}) {
 
   function closeFloat() {
     floatRoot.classList.remove('on');
+    if (typeof opts.onClose === 'function') opts.onClose();
   }
 
   $f('.clicker').addEventListener('click', closeFloat);

@@ -115,6 +115,7 @@ export function createReader(o) {
   let titles = [];                    // {el, ch}
   let lastBlock = null;
   let titleTimer = 0;
+  let titleIdx = -1;              // 最近一次已发出的标题章号（与 curIdx 分开，防静默改写）
   let flipMode = 'slide';             // slide | sim | fade | none（UI 第二批）
   let flipRaf = 0;
 
@@ -499,13 +500,15 @@ export function createReader(o) {
     spread = perView === 2 ? Math.floor(page / 2) : page;
     const dx = -spread * perView * (pageW + gap);
     applyPageTransform(dx, animate);
+    // 先把本章页映射算出来：emitPages 会回调宿主，宿主里读 position() 会静默改写 curIdx，
+    // 之后再用 chapterPageInfo 比对就会误判「章号没变」，导致跨章时标题不更新。
+    const cpNow = keepChapter ? null : chapterPageInfo();
     emitPages();
-    if (!keepChapter) {
+    if (!keepChapter && cpNow) {
       // 章名当帧切换：用「章首页列」直接算，不等动画结束后的取字。
-      // 否则回翻跨章时旧章名会多显示一小会儿（Ren 2026-12-03 登记的观察项）。
-      const cp = chapterPageInfo();
-      if (cp.ch !== curIdx) {
-        curIdx = cp.ch;
+      if (cpNow.ch !== titleIdx) {
+        titleIdx = cpNow.ch;
+        curIdx = cpNow.ch;
         const ch = chapters[curIdx];
         if (ch) onTitle(ch, curIdx, chapters.length);
       }
@@ -530,7 +533,8 @@ export function createReader(o) {
     // 用与页码同一个来源（chapterPageInfo），不再用 caret 取字反查章号：
     // 两条路径在「新章标题落在跨页右页」时会给出不同答案，正是章名晚一屏的根因。
     const next = chapterPageInfo().ch;
-    if (next === curIdx) return;
+    if (next === titleIdx) return;
+    titleIdx = next;
     curIdx = next;
     const ch = chapters[curIdx];
     if (ch) onTitle(ch, curIdx, chapters.length);
@@ -608,6 +612,7 @@ export function createReader(o) {
     const raw = Number(off) || 0;
     const target = Math.max(0, Math.min(Math.round(raw), ch.end - ch.start));
     curIdx = idx;
+    titleIdx = idx;
     lastPos = { idx: idx, off: target };
     showPage(pageForAbs(ch.start + target), false, true);
     onTitle(ch, idx, chapters.length);
@@ -697,6 +702,8 @@ export function createReader(o) {
     setLayout: setLayout,
     refit: refit,
     setFlipMode: setFlipMode,
+    chapterPageInfo: chapterPageInfo,
+    __diagFirst: function () { return { first: chapters[0] && chapters[0].title, n: chapters.length, cur: curIdx }; },   // 诊断用：页 → 章映射（与页码同源）
     get flipMode() { return flipMode; },
     nextPage: nextPage,
     prevPage: prevPage,

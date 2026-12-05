@@ -153,6 +153,7 @@ export function createToolbar(opts = {}) {
 
   const $ = (s) => wrap.querySelector(s);
   let hideTimer = 0;
+  let holdOn = false;   // 面板打开期间不许自动隐藏
   let visible = false;
 
   function isVisible() { return visible; }
@@ -161,7 +162,7 @@ export function createToolbar(opts = {}) {
 
   function scheduleHide() {
     clearTimer();
-    if (!visible) return;
+    if (!visible || holdOn) return;
     hideTimer = setTimeout(function () { hideTimer = 0; hide(); }, TOOLBAR.autoHideMs);
   }
 
@@ -218,9 +219,16 @@ export function createToolbar(opts = {}) {
     }
   }
 
+  /** 面板打开时调用 hold(true)：顶栏常驻；关闭面板后 hold(false) 恢复自动隐藏 */
+  function hold(v) {
+    holdOn = !!v;
+    if (holdOn) clearTimer();
+    else if (visible) scheduleHide();
+  }
+
   return {
     el: wrap,
-    show, hide, toggle, bump, set,
+    show, hide, toggle, bump, set, hold,
     get visible() { return visible; },
     scheduleHide
   };

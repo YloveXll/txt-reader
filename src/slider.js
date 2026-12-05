@@ -53,6 +53,21 @@ export function shapeFor(progress) {
   };
 }
 
+/** 滑钮圆心 x：半径 + 值 × (轨道宽 − 滑钮宽)；0% 时左缘贴左、100% 时右缘贴右 */
+export function knobCenterFor(value, trackW) {
+  const v = clampRatio(value);
+  const w = Math.max(DROPLET.size, Number(trackW) || 0);
+  return DROPLET.size / 2 + v * (w - DROPLET.size);
+}
+
+/** 已填充段宽度：100% 补满整格，其余到滑钮圆心 */
+export function fillWidthFor(value, trackW) {
+  const v = clampRatio(value);
+  const w = Math.max(DROPLET.size, Number(trackW) || 0);
+  if (v >= 0.999) return w;
+  return DROPLET.size / 2 + v * (w - DROPLET.size);
+}
+
 /** 进度条数值 → 百分比（含边界夹取） */
 export function clampRatio(r) {
   const v = Number(r);
@@ -125,6 +140,7 @@ export function createDroplet(o = {}) {
   let raf = 0;
   let lastT = 0;
   let lastX = 0;
+  let pendingPaint = 0;
 
   function geometry() {
     const r = track.getBoundingClientRect();
@@ -134,8 +150,11 @@ export function createDroplet(o = {}) {
 
   function paint() {
     const g = geometry();
-    const cx = value * g.span;
-    fill.style.width = cx + 'px';
+    if (g.width <= 2) { pendingPaint++; if (pendingPaint < 60) requestAnimationFrame(paint); return; }
+    pendingPaint = 0;
+    // 圆心 = 半径 + 值 × (轨道宽 − 滑钮宽)：0% 时左缘贴轨道左、100% 时右缘贴轨道右
+    const cx = knobCenterFor(value, g.width);
+    fill.style.width = fillWidthFor(value, g.width) + 'px';
     const s = shapeFor(shape);
     const w = s.w * (1 + Math.max(0, stretch));
     const h = s.h * (1 - Math.max(0, stretch) * 0.35);
