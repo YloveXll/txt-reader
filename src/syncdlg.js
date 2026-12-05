@@ -197,9 +197,12 @@ export function sheetCss() {
   color:#48484A;font-size:15px;border:0;margin-top:6px;
   transition:transform 120ms ease-out, background 120ms ease-out}
 .rdss .secondary.press{transform:scale(.97);background:#F2F2F7}
-.rdss .hint{height:18px;display:flex;align-items:center;justify-content:center;gap:8px;
+.rdss .hint{height:18px;display:flex;align-items:center;gap:6px;
   font-size:12px;line-height:18px;color:#8E8E93;margin-top:2px}
-.rdss .hint .kb{background:none;border:0;padding:0;font-size:12px;color:#48484A}
+.rdss .hint .hinttext{flex:1;min-width:0;text-align:center;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.rdss .hint .kb{flex:none;white-space:nowrap;background:none;border:0;padding:0;
+  font-size:12px;color:#48484A}
 .rdss .dot{position:relative;width:14px;height:14px;flex:none;display:flex;align-items:center;justify-content:center}
 .rdss .dot i{position:absolute;width:8px;height:8px;border-radius:50%;display:block}
 .rdss .dot .glow{filter:blur(5px)}
@@ -271,7 +274,7 @@ export function createSyncSheet(opts = {}) {
       '    <div class="rows">' +
       '      <div class="row lead" role="button">' +
       '        <div class="base"></div>' +
-      '        <div class="col"><div class="main"><span class="nm"></span><span class="ch"></span><span class="badge">最新</span></div>' +
+      '        <div class="col"><div class="main"><span class="nm"></span><span class="ch"></span><span class="badge" hidden>最新</span></div>' +
       '          <div class="sub"><span class="dot"><i class="glow"></i><i class="core"></i></span><span class="sublabel"></span></div></div>' +
       '        <span class="chev">›</span>' +
       '      </div>' +
@@ -409,39 +412,60 @@ export function createSyncSheet(opts = {}) {
     openData = data;
     const now = data.now || (opts.now ? opts.now() : Date.now());
     const $ = (s) => root.querySelector(s);
-    const online = data.lead.online !== undefined ? data.lead.online : isOnline(data.lead.lastSeen, now);
 
-    $('.bigicon').innerHTML = iconSvg(data.lead.kind || 'phone', { w: SPEC.iconW, h: SPEC.iconH }, '#111', 2.4);
-    $('.title').textContent = data.lead.name + '上的进度更新';
+    // 兼容旧字段 lead/me，新写法 remote/me + farther
+    const remote = data.remote || data.lead || {};
+    const me = data.me || {};
+    const farther = data.farther === 'local' ? 'local' : (data.farther === 'remote' ? 'remote' : 'remote');
+    const farRow = farther === 'local' ? 'mine' : 'lead';
+    const farDev = farther === 'local' ? me : remote;
+
+    const online = remote.online !== undefined ? remote.online : isOnline(remote.lastSeen, now);
+
+    // 顶部图标与标题跟随「领先的那台设备」，但两行数据各填各的（修复包 v1 · A2）
+    $('.bigicon').innerHTML = iconSvg(farDev.kind === 'desktop' ? 'desktop' : 'phone',
+      { w: SPEC.iconW, h: SPEC.iconH }, '#111', 2.4);
+    $('.title').textContent = (farDev.name || '') + '上的进度更新';
     $('.book').textContent = data.bookTitle || '';
 
+    const fillRow = (row, dev, isRemote) => {
+      row.querySelector('.base').innerHTML =
+        smallIconSvg(dev.kind === 'desktop' ? 'desktop' : 'phone', { w: 20, h: 20 }, '#3A3A3C', 1.7);
+      row.querySelector('.nm').textContent = dev.name || '';
+      row.querySelector('.ch').textContent = ' · 第 ' + ((Number(dev.chapter) || 0) + 1) + ' 章';
+      const dot = row.querySelector('.dot');
+      if (isRemote) {
+        row.querySelector('.sublabel').textContent = statusText(online, remote.lastSeen, now);
+        dot.className = 'dot ' + (online ? 'on' : 'off');
+      } else {
+        // 本机永远在线（v3.7 §4 裁定）
+        row.querySelector('.sublabel').textContent = '这台设备 · 你现在停在这里';
+        dot.className = 'dot on';
+      }
+    };
+
     const leadRow = $('.row.lead');
-    leadRow.querySelector('.base').innerHTML = smallIconSvg(data.lead.kind || 'phone', { w: 20, h: 20 }, '#3A3A3C', 1.7);
-    leadRow.querySelector('.nm').textContent = data.lead.name;
-    leadRow.querySelector('.ch').textContent = ' · 第 ' + (data.lead.chapter + 1) + ' 章';
-    leadRow.querySelector('.sublabel').textContent = statusText(online, data.lead.lastSeen, now);
-    leadRow.querySelector('.dot').className = 'dot ' + (online ? 'on' : 'off');
-
     const mineRow = $('.row.mine');
-    mineRow.querySelector('.base').innerHTML = smallIconSvg(data.me.kind || 'phone', { w: 20, h: 20 }, '#3A3A3C', 1.7);
-    mineRow.querySelector('.nm').textContent = data.me.name;
-    mineRow.querySelector('.ch').textContent = ' · 第 ' + (data.me.chapter + 1) + ' 章';
-    mineRow.querySelector('.sublabel').textContent = '这台设备 · 你现在停在这里';
-    // 本机永远在线：对方离线时本机行不能跟着变红（v3.7 §4 裁定补正）
-    mineRow.querySelector('.dot').className = 'dot on';
+    fillRow(leadRow, remote, true);      // 第一行恒为远端设备
+    fillRow(mineRow, me, false);         // 第二行恒为本机
 
-    $('.primary').textContent = '接着读第 ' + (data.lead.chapter + 1) + ' 章';
-    $('.secondary').textContent = '就停在第 ' + (data.me.chapter + 1) + ' 章';
+    // 「最新」徽标只跟随位置更靠前的那一行，不改变行内数据
+    const badge = $('.badge');
+    badge.hidden = false;
+    (farRow === 'mine' ? mineRow : leadRow).querySelector('.main').appendChild(badge);
+
+    const farChapter = (Number(farDev.chapter) || 0) + 1;
+    const myChapter = (Number(me.chapter) || 0) + 1;
+    $('.primary').textContent = '接着读第 ' + farChapter + ' 章';
+    $('.secondary').textContent = '就停在第 ' + myChapter + ' 章';
 
     const hintEl = $('.hint');
+    hintEl.querySelector('.hinttext').textContent =
+      '现在显示的是默认名，可在「设置 · 设备名称」里改成你的设备名';
     if (hintVisible(data.hintCount)) {
-      hintEl.style.display = 'flex';
       hintEl.style.visibility = 'visible';
-      hintEl.querySelector('.hinttext').textContent =
-        '现在显示的是默认名，可在「设置 · 设备名称」里改成你的设备名';
       hintEl.querySelector('.kb').style.display = '';
     } else {
-      hintEl.style.display = 'flex';
       hintEl.style.visibility = 'hidden';
     }
 

@@ -47,9 +47,44 @@
   .panel .body { flex:1; overflow:auto; -webkit-overflow-scrolling:touch; padding:6px 0 40px; }
   .vol { padding:12px 18px 6px; color:var(--dim); font-size:13px; font-weight:600; cursor:pointer; user-select:none; }
   .ci { padding:11px 18px; border-bottom:1px solid var(--line); font-size:15px; }
+  /* 修复包 v1 · B7：目录里标出正在读的章节 */
+  .ci.cur { background:#F2F2F7; font-weight:600; display:flex; align-items:center; gap:8px; }
+  body.night .ci.cur { background:#2C2C2E; }
+  .ci.cur::after { content:'正在读'; margin-left:auto; flex:none; font-weight:400;
+    font-size:11px; line-height:1; color:#fff; background:#111; padding:3px 8px; border-radius:999px; }
   .ci i { color:var(--dim); font-style:normal; font-size:12px; margin-right:8px; }
-  .row { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); }
-  .row > span { width:76px; color:var(--dim); font-size:13px; flex:none; }
+  /* 修复包 v1 · B8：设置页分四组白卡，废掉 .row > span{width:76px} 的过宽选择器 */
+  .grp { padding:0 20px; margin-top:28px; }
+  .grp:first-of-type { margin-top:8px; }
+  .gt { margin:0 0 8px 4px; font-size:12.5px; font-weight:600; color:#8E8E93; letter-spacing:.01em; }
+  .card { background:#fff; border-radius:16px; overflow:hidden;
+          box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  body.night .card { background:#1C1C1E; }
+  .row { display:flex; align-items:center; gap:10px; padding:13px 16px;
+         border-bottom:.5px solid var(--line); font-size:15px; color:var(--fg); }
+  .row:last-child { border-bottom:0; }
+  .row .k { color:var(--fg); font-size:15px; flex:none; white-space:nowrap; }
+  .row .v { color:var(--dim); font-size:14px; margin-left:auto; text-align:right;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .note, .note { color:var(--dim); font-size:12px; line-height:1.6; }
+  .card .note { padding:0 16px 12px; }
+  .seg { display:flex; gap:6px; flex:1; }
+  .seg button { flex:1; padding:8px 10px; border:1px solid var(--line); background:transparent;
+                color:var(--fg); border-radius:8px; font-size:14px; white-space:nowrap;
+                transition:transform 120ms cubic-bezier(0.23,1,0.32,1), background-color 120ms; }
+  .seg button.on { border-color:#2f6feb; color:#2f6feb; }
+  .seg button.danger { color:#DD6A5F; border-color:rgba(221,106,95,.45); }
+  /* 修复包 v1 · B6：全站按钮按下反馈（只动 transform 与 background-color） */
+  html { -webkit-tap-highlight-color: transparent; }
+  button, .seg button, .row[role=button], .ci { -webkit-tap-highlight-color: transparent; }
+  button:active, .seg button:active, #bar button:active { transform:scale(.97); background:#F2F2F7; }
+  body.night button:active, body.night .seg button:active, body.night #bar button:active { background:#2C2C2E; }
+  button { transition:transform 120ms cubic-bezier(0.23,1,0.32,1), background-color 120ms; }
+  @media (hover:hover) and (pointer:fine) {
+    button:hover, .seg button:hover { background:#F7F7FA; }
+    body.night button:hover, body.night .seg button:hover { background:#2C2C2E; }
+    button:hover { transform:none; }
+  }
   .row input[type=range] { flex:1; }
   .seg { display:flex; gap:6px; flex:1; }
   .seg button { flex:1; padding:8px 0; border:1px solid var(--line); background:transparent;
@@ -98,44 +133,64 @@
 <div class="panel" id="cfg">
   <header><button data-close="cfg">关闭</button><span style="flex:1"></span></header>
   <div class="body">
-    <div class="row" id="cfgmsg" style="color:var(--dim);font-size:12px;line-height:1.5">设置</div>
-    <div class="row"><span>字号</span><input id="fs" type="range" min="14" max="28" step="1"><span class="val" id="fsv"></span></div>
-    <div class="row"><span>行距</span><input id="lh" type="range" min="1.3" max="2.2" step="0.1"><span class="val" id="lhv"></span></div>
-    <div class="row"><span>字体</span><div class="seg" id="font">
-      <button data-f="song">宋体</button><button data-f="hei">黑体</button><button data-f="kai">楷体</button></div></div>
-    <div class="row"><span>背景</span><div class="seg" id="theme">
-      <button data-t="day">白天</button><button data-t="night">黑夜</button><button data-t="eye">护眼</button></div></div>
-    <div class="row"><span>整库</span><div class="seg">
-      <button id="btnExport">导出整库</button><button id="btnImport">导入整库</button></div></div>
-    <div class="row"><span>位置</span><div class="seg">
-      <button id="btnBack">回到上一个位置</button></div><span class="val" id="backs"></span></div>
-    <div class="row" style="color:var(--dim);font-size:12px;line-height:1.5;padding-top:0">
-      记录规则：换章、或在同一章里读出去 800 字以上，就自动记一条，最多留 5 条。「回到上一个位置」= 退回你上一次停留的地方（防手滑、防粘错进度码）。</div>
-    <div class="row"><span>常亮</span><div class="seg">
-      <button id="btnWake">开</button></div><span class="val" id="wakes"></span></div>
-    <div class="row"><span>数据保护</span><span id="persist" style="width:auto;color:var(--fg)">—</span></div>
-    <div class="row"><span>自动同步</span><div class="seg">
-      <button id="btnSyncGen">生成同步码</button><button id="btnSyncUse">用这个码</button></div></div>
-    <div class="row" style="align-items:flex-start"><span>同步码</span>
-      <input id="syncbox" spellcheck="false" autocomplete="off"
-        placeholder="26 位同步码，可带 - 分组；生成后自动填入"
-        style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg)"></div>
-    <div class="row"><span>同步状态</span><span id="syncstat" style="width:auto;color:var(--fg)">未启用</span></div>
-    <div class="row"><span>设备名称</span><span id="devnametext" style="width:auto;color:var(--fg)">—</span>
-      <div class="seg" style="flex:none"><button id="btnDevName">改名</button></div></div>
-    <div class="row" style="color:var(--dim);font-size:12px;line-height:1.5;padding-top:0">
-      对方设备上会显示这个名称。</div>
-    <div class="row" style="color:var(--dim);font-size:12px;line-height:1.5;padding-top:0">
-      只同步「读到哪」，字号/背景这些设置不同步。同步码是唯一凭证，别丢；换码后旧码作废。</div>
-    <div class="row"><span>进度码</span><div class="seg">
-      <button id="btnCopyCode">复制进度码</button><button id="btnPasteCode">粘贴进度码</button></div></div>
-    <div class="row" style="align-items:flex-start"><span>码</span>
-      <textarea id="codebox" rows="3" spellcheck="false"
-        placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴进度码」"
-        style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
-    <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.9.1</span>
-      <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
+    <div class="row" id="cfgmsg" style="color:var(--dim);font-size:12px;line-height:1.5;border:0;padding:6px 24px 0">设置</div>
+
+    <section class="grp">
+      <h3 class="gt">阅读</h3>
+      <div class="card">
+        <div class="row"><span class="k">字号</span><input id="fs" type="range" min="14" max="28" step="1"><span class="v" id="fsv"></span></div>
+        <div class="row"><span class="k">行距</span><input id="lh" type="range" min="1.3" max="2.2" step="0.1"><span class="v" id="lhv"></span></div>
+        <div class="row"><span class="k">字体</span><div class="seg" id="font">
+          <button data-f="song">宋体</button><button data-f="hei">黑体</button><button data-f="kai">楷体</button></div></div>
+        <div class="row"><span class="k">背景</span><div class="seg" id="theme">
+          <button data-t="day">白天</button><button data-t="night">黑夜</button><button data-t="eye">护眼</button></div></div>
+        <div class="row"><span class="k">常亮</span><span style="flex:1"></span><span id="wakeSwitch"></span></div>
+        <div class="row"><span class="k">回到上一个位置</span><span style="flex:1"></span>
+          <div class="seg" style="flex:none"><button id="btnBack">回去</button></div><span class="v" id="backs"></span></div>
+        <div class="note">记录规则：换章、或在同一章里读出去 800 字以上，就自动记一条，最多留 5 条。「回到上一个位置」= 退回你上一次停留的地方（防手滑、防粘错进度码）。</div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="gt">同步</h3>
+      <div class="card">
+        <div class="row"><span class="k">自动同步</span><span style="flex:1"></span><span id="syncSwitch"></span></div>
+        <div class="row"><span class="k">同步状态</span><span class="v" id="syncstat">未启用</span></div>
+        <div class="row"><span class="k">这台设备的名称</span><span class="v" id="devnametext">—</span>
+          <div class="seg" style="flex:none"><button id="btnDevName">改名</button></div></div>
+        <div class="note">对方设备上会显示这个名称。</div>
+        <div class="row"><span class="k">同步码</span><span style="flex:1"></span>
+          <div class="seg" style="flex:none"><button id="btnSyncGen">生成</button><button id="btnSyncUse">用这个码</button></div></div>
+        <div class="row"><input id="syncbox" spellcheck="false" autocomplete="off"
+          placeholder="26 位同步码，可带 - 分组；生成后自动填入"
+          style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--fg)"></div>
+        <div class="note">只同步「读到哪」，字号/背景这些设置不同步。同步码是唯一凭证，别丢；换码后旧码作废。</div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="gt">数据</h3>
+      <div class="card">
+        <div class="row"><span class="k">进度码</span><span style="flex:1"></span>
+          <div class="seg" style="flex:none"><button id="btnCopyCode">复制</button><button id="btnPasteCode">粘贴</button></div></div>
+        <div class="row"><textarea id="codebox" rows="3" spellcheck="false"
+          placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴」"
+          style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
+        <div class="row"><span class="k">整库</span><span style="flex:1"></span>
+          <div class="seg" style="flex:none"><button id="btnExport">导出</button><button id="btnImport">导入</button></div></div>
+        <div class="row"><span class="k">数据保护</span><span class="v" id="persist">—</span></div>
+        <div class="row"><span class="k">重新选书</span><span style="flex:1"></span>
+          <div class="seg" style="flex:none"><button id="btnReload" class="danger">重新选书</button></div></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="gt">关于</h3>
+      <div class="card">
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.9.2</span>
+          <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -156,8 +211,11 @@ import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, f
 import { decideSwipe } from '../src/swipe.js';
 import { generateCode, formatCode, normalizeCode, isValidCode, deriveKey, encryptPayload, decryptPayload, decideSync, makeDebouncer } from '../src/sync.js';
 import { createSyncSheet, showToast, defaultDeviceName, deviceKind, hintVisible, SPEC as SYNC_SPEC } from '../src/syncdlg.js';
+import { displayBookName } from '../src/bookname.js';
+import { askConfirm, askText } from '../src/confirm.js';
+import { createSwitch } from '../src/switch.js';
 
-const APP_VERSION = '0.9.1';
+const APP_VERSION = '0.9.2';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -215,6 +273,8 @@ function buildToc() {
   const body = document.getElementById('tocbody');
   body.textContent = '';
   let curVol = null, box = null;
+  // B7：当前章所在的那一卷要默认展开，否则当前章可能藏在折叠区里
+  const curVolName = (book.chapters[reader.chapterIndex] || {}).vol || '未分部';
   book.chapters.forEach(function (c, i) {
     const volName = c.vol || '未分部';
     if (volName !== curVol) {
@@ -230,10 +290,11 @@ function buildToc() {
       h.addEventListener('click', function () {
         myBox.style.display = myBox.style.display === 'none' ? '' : 'none';
       });
-      if (i === reader.chapterIndex) myBox.style.display = '';
+      // B7：展开「当前章所在的那一卷」，而不是只看本卷第一章是不是当前章
+      if (volName === curVolName) myBox.style.display = '';
     }
     const d = document.createElement('div');
-    d.className = 'ci';
+    d.className = 'ci' + (i === reader.chapterIndex ? ' cur' : '');
     d.innerHTML = '<i>' + (i + 1) + '</i>';
     d.appendChild(document.createTextNode(c.title));
     d.addEventListener('click', function () {
@@ -243,6 +304,11 @@ function buildToc() {
     box.appendChild(d);
   });
   document.getElementById('tocinfo').textContent = book.chapters.length + ' 章';
+  // B7：打开目录时滚到当前章（等面板显示出来再滚，否则算不到位置）
+  const cur = body.querySelector('.ci.cur');
+  if (cur) setTimeout(function () {
+    try { cur.scrollIntoView({ block: 'center' }); } catch (e) { cur.scrollIntoView(); }
+  }, 30);
 }
 
 function go(i, off) {
@@ -372,6 +438,8 @@ function refreshSyncUI() {
   const box = document.getElementById('syncbox');
   if (box && document.activeElement !== box) box.value = syncCfg.code ? formatCode(syncCfg.code) : '';
   refreshDeviceNameUI();
+  if (syncSwitch) syncSwitch.set(syncEnabled(), false);
+  if (!syncEnabled()) { setSyncStatus('已关闭'); return; }
   if (!syncCfg.code) { setSyncStatus('未启用'); return; }
   if (!syncBase()) { setSyncStatus('已填码，但服务地址未配置'); return; }
   setSyncStatus('已启用 · 上次同步 ' + fmtTime(syncCfg.lastSyncAt));
@@ -383,9 +451,15 @@ function refreshDeviceNameUI() {
   if (el) el.textContent = deviceName();
 }
 
-document.getElementById('btnDevName').addEventListener('click', function () {
+document.getElementById('btnDevName').addEventListener('click', async function () {
   const cur = deviceName();
-  const v = window.prompt('设备名称（最多 20 字，对方设备上会显示这个名称）：', cur);
+  const v = await askText({
+    title: '这台设备的名称',
+    body: '最多 20 字，对方设备上会显示这个名称。',
+    value: cur,
+    maxLength: 20,
+    okText: '保存'
+  });
   if (v === null) return;
   setDeviceName(v);
   hint('设备名称已改为「' + deviceName() + '」', 5000);
@@ -431,11 +505,12 @@ async function syncCall(action, extra) {
 
 /** 位置变化后去抖上报（复用 persist 的触发点） */
 const scheduleUpload = makeDebouncer(function (rec) {
+  if (!syncEnabled()) return;
   uploadPos(rec).catch(function () {});
 }, SYNC_DEBOUNCE_MS);
 
 async function uploadPos(rec) {
-  if (!syncCfg.code || !book || syncBusy) return;
+  if (!syncCfg.code || !book || syncBusy || !syncEnabled()) return;
   const key = await syncEnsureKey();
   if (!key) return;
   try {
@@ -447,6 +522,7 @@ async function uploadPos(rec) {
       bookSig: book.sig || '',
       // v3.7 §3/§4：设备名与心跳时间随同步数据带上（同一加密 blob，服务端仍只见密文）
       deviceName: deviceName(),
+      kind: deviceKind(navigator.userAgent),
       lastSeen: Date.now()
     });
     await syncCall('put', { deviceId: deviceId(), blob: box, updatedAt: rec.at });
@@ -462,7 +538,7 @@ async function uploadPos(rec) {
 
 /** 打开书 / 回到前台时拉一次，按 decideSync 决定是否提示 */
 async function pullOnce() {
-  if (!syncCfg.code || !book || syncBusy) return;
+  if (!syncCfg.code || !book || syncBusy || !syncEnabled()) return;
   const key = await syncEnsureKey();
   if (!key) return;
   try {
@@ -517,41 +593,59 @@ function charsPerScreen() {
  * 领先方 = 进度更靠后的那台（冲突时按 decideSync 的 highlight）。
  */
 async function showSyncSheet(local, remote, decision) {
-  const leadIsRemote = decision.highlight !== 'local';
-  const remoteName = String(remote.deviceName || '另一台设备').slice(0, 20);
-  const remoteKind = remote.kind === 'desktop' ? 'desktop' : 'phone';
-  const lead = {
-    name: leadIsRemote ? remoteName : deviceName(),
-    kind: leadIsRemote ? remoteKind : deviceKind(navigator.userAgent),
-    chapter: leadIsRemote ? remote.chapterIndex : local.chapterIndex,
-    lastSeen: leadIsRemote ? (remote.lastSeen || remote.updatedAt || Date.now()) : Date.now()
-  };
-  const mine = {
-    name: deviceName(),
-    kind: deviceKind(navigator.userAgent),
-    chapter: local.chapterIndex
-  };
+  const remoteChapter = Number(remote.chapterIndex) || 0;
+  const localChapter = Number(local.chapterIndex) || 0;
+  // 「领先」只决定徽标与跳转目标，不再用来替换行内数据（修复包 v1 · A2）
+  const farIsRemote = decision.highlight !== 'local';
 
   const count = hintCount();
   bumpHintCount();                       // §9：弹窗出现即 +1，与选择结果无关
 
   const pick = await syncSheet.open({
-    bookTitle: book ? book.name : '',
-    lead: lead,
-    me: mine,
+    bookTitle: displayBookName(book && book.name),   // A4：清洗后的书名
+    remote: {
+      name: String(remote.deviceName || '另一台设备').slice(0, 20),
+      kind: remote.kind === 'desktop' ? 'desktop' : 'phone',   // A1：旧记录无 kind 时兜底 phone
+      chapter: remoteChapter,
+      lastSeen: remote.lastSeen || remote.updatedAt || Date.now()
+    },
+    me: {
+      name: deviceName(),
+      kind: deviceKind(navigator.userAgent),
+      chapter: localChapter
+    },
+    farther: farIsRemote ? 'remote' : 'local',
     hintCount: count
   });
 
-  const targetChapter = leadIsRemote ? remote.chapterIndex : local.chapterIndex;
-  if (pick === 'adopt' && leadIsRemote) {
+  const targetChapter = farIsRemote ? remoteChapter : localChapter;
+  if (pick === 'adopt' && farIsRemote) {
     go(remote.chapterIndex, remote.offset);
     syncCfg.lastSyncAt = Date.now();
     writeSyncCfg();
-    showToast('书页已翻至第 ' + (remote.chapterIndex + 1) + ' 章');
+    showToast('书页已翻至第 ' + (remoteChapter + 1) + ' 章');
   } else {
-    showToast('书页停在第 ' + (targetChapter + 1) + ' 章');
+    showToast('书页停在第 ' + (localChapter + 1) + ' 章');
   }
 }
+
+/* B8：自动同步总开关（关掉后不上报也不拉取，同步码保留） */
+const SYNC_ENABLED = 'rd.sync.enabled.v1';
+function syncEnabled() {
+  try { return localStorage.getItem(SYNC_ENABLED) !== '0'; } catch (e) { return true; }
+}
+function setSyncEnabled(v) {
+  try { localStorage.setItem(SYNC_ENABLED, v ? '1' : '0'); } catch (e) {}
+  refreshSyncUI();
+}
+let syncSwitch = null;
+
+syncSwitch = createSwitch({
+  on: syncEnabled(),
+  onChange: function (v) { setSyncEnabled(v); }
+});
+document.getElementById('syncSwitch').appendChild(syncSwitch.el);
+refreshSyncUI();
 
 document.getElementById('btnSyncGen').addEventListener('click', function () {
   const code = generateCode();
@@ -609,12 +703,10 @@ document.getElementById('btnBack').addEventListener('click', function () {
 let wakeLock = null;
 let wakeWanted = false;
 
+let wakeSwitch = null;
 function setWakeLabel(text) {
-  const btn = document.getElementById('btnWake');
-  const lab = document.getElementById('wakes');
-  btn.textContent = wakeWanted ? '关' : '开';
-  btn.classList.toggle('on', wakeWanted);
-  lab.textContent = text;
+  if (wakeSwitch) wakeSwitch.set(wakeWanted, false);
+  if (wakeSwitch && text) wakeSwitch.el.setAttribute('title', text);
 }
 
 async function acquireWake() {
@@ -648,10 +740,14 @@ function releaseWake() {
   setWakeLabel('已关闭');
 }
 
-document.getElementById('btnWake').addEventListener('click', function () {
-  if (wakeWanted) releaseWake();
-  else { wakeWanted = true; acquireWake(); }
+wakeSwitch = createSwitch({
+  on: false,
+  onChange: function (v) {
+    if (v) { wakeWanted = true; acquireWake(); }
+    else releaseWake();
+  }
 });
+document.getElementById('wakeSwitch').appendChild(wakeSwitch.el);
 
 document.addEventListener('visibilitychange', function () {
   // 4b：回到前台拉一次
@@ -721,7 +817,17 @@ document.getElementById('font').addEventListener('click', function (e) {
 document.getElementById('theme').addEventListener('click', function (e) {
   const t = e.target.getAttribute('data-t'); if (t) { cfg.theme = t; applyCfg(); }
 });
-document.getElementById('btnReload').addEventListener('click', function () {
+document.getElementById('btnReload').addEventListener('click', async function () {
+  const ok = await askConfirm({
+    title: '重新选书',
+    body: '会清掉当前这本与它的阅读进度，重新选择文件后从开头开始。',
+    okText: '清掉并重选',
+    danger: true
+  });
+  if (!ok) return;
+  reloadOldBody();
+});
+function reloadOldBody() {
   document.getElementById('cfg').classList.remove('on');
   dropBook().catch(function () {});
   book = null;
@@ -729,7 +835,7 @@ document.getElementById('btnReload').addEventListener('click', function () {
   stage.hidden = true;
   document.getElementById('bar').hidden = true;
   document.getElementById('drop').style.display = '';
-});
+}
 
 /* ---------- 导出整库 / 导入整库（阶段 3，origin 迁移唯一通道） ---------- */
 
@@ -907,7 +1013,12 @@ document.getElementById('btnPasteCode').addEventListener('click', async function
       } catch (e) { text = ''; }
     }
     if (!text) {
-      text = (window.prompt('把进度码粘到这里：', '') || '').trim();
+      text = ((await askText({
+      title: '粘贴进度码',
+      body: '把别处复制来的进度码粘进来，点确定开始定位。',
+      placeholder: '在这里粘贴进度码',
+      okText: '定位'
+    })) || '').trim();
       if (!text) { hint('没有拿到进度码（框里是空的，剪贴板也读不到）', 8000); return; }
     }
     box.value = text;
@@ -919,7 +1030,11 @@ document.getElementById('btnPasteCode').addEventListener('click', async function
     }
     const sig = ensureBookSig();
     if (d.chars !== sig.chars || d.titleSeqRoot !== sig.titleSeqRoot) {
-      if (!window.confirm('这条进度码不像当前这本书（字数或章节序列对不上）。仍要尝试定位吗？')) { hint('已取消'); return; }
+      if (!(await askConfirm({
+    title: '进度码对不上这本书',
+    body: '这条进度码不像当前这本书（字数或章节序列对不上）。仍要尝试定位吗？',
+    okText: '仍要定位'
+  }))) { hint('已取消'); return; }
     }
     const idx = findChapter(d, book.chapters);
     if (idx < 0) { hint('当前书里找不到这条进度码对应的章'); return; }
@@ -927,7 +1042,11 @@ document.getElementById('btnPasteCode').addEventListener('click', async function
     const behind = cur.idx > idx || (cur.idx === idx && cur.off > d.offset);
     if (behind) {
       // G11 防倒退：本机更靠后时先确认，默认取消
-      if (!window.confirm('本机读到第 ' + (cur.idx + 1) + ' 章，这段码是第 ' + (idx + 1) + ' 章，要覆盖吗？')) { hint('已取消，位置未改动'); return; }
+      if (!(await askConfirm({
+    title: '要覆盖当前位置吗',
+    body: '本机读到第 ' + (cur.idx + 1) + ' 章，这段码是第 ' + (idx + 1) + ' 章。',
+    okText: '覆盖'
+  }))) { hint('已取消，位置未改动'); return; }
     }
     document.getElementById('cfg').classList.remove('on');   // 关面板，让用户直接看到跳转结果
     go(idx, d.offset);
