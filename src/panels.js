@@ -107,7 +107,7 @@ export function panelCss() {
   transition:opacity 380ms cubic-bezier(.32,.72,0,1),transform 380ms cubic-bezier(.32,.72,0,1)}
 .rdpf.on .card{opacity:1;transform:translateY(0) scale(1)}
 .rdpf .inner{position:relative;z-index:5;padding:16px 18px 8px}
-.rdpf .tint{position:absolute;inset:0;border-radius:inherit;background:rgba(251,247,236,.42);
+.rdpf .tint{position:absolute;inset:0;border-radius:inherit;background:rgba(251,247,236,.45);
   z-index:3;pointer-events:none}
 .rdpf .inner.pb12{padding-bottom:12px}
 .rdpf .ttl{font-size:15px;font-weight:700;color:#3A3226;margin:0 0 8px}
