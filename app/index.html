@@ -192,7 +192,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.10.0</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.11.0</span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -219,12 +219,19 @@ import { createSyncSheet, showToast, defaultDeviceName, deviceKind, hintVisible,
 import { displayBookName } from '../src/bookname.js';
 import { createToolbar } from '../src/toolbar.js';
 import { initGlass } from '../src/glass.js';
+import { createPanels, toastJumped } from '../src/panels.js';
 import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 
-const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
+const cfg = {
+  fs: 19, lh: 1.8, font: 'song', theme: 'day',
+  // UI 第二批
+  brightness: 1, eye: false, brightLock: false,
+  flip: 'slide', tapTurn: true, swipeTurn: true,
+  progressMode: 'page'
+};
 let book = null;
 let saveTimer = null;
 let resizeTimer = null;
@@ -238,6 +245,7 @@ const reader = createReader({
   stage: view,
   flow: flow,
   onTitle: function (ch, i, total) {
+    currentChapterIdx = i;
     document.getElementById('ttl').textContent =
       (ch.vol ? ch.vol + ' · ' : '') + ch.title + '  (' + (i + 1) + '/' + total + ')';
     syncToolbar();
@@ -247,6 +255,7 @@ const reader = createReader({
     const per = reader.pagesPerView || 1;
     const a = p + 1, b = Math.min(p + per, total);
     document.getElementById('pgs').textContent = (per > 1 && b > a ? a + '–' + b : String(a)) + '/' + total;
+    lastPages = { a: a, b: b, total: total };
     syncToolbar();
   }
 });
@@ -274,7 +283,8 @@ function syncToolbar() {
   toolbar.set({
     title: displayBookName(book.name),
     chapter: ch ? ch.title : '',
-    progress: bookProgress()
+    progress: bookProgress(),
+    progressText: progressText()
   });
 }
 
@@ -282,14 +292,111 @@ function initToolbar() {
   if (toolbar) return;
   toolbar = createToolbar({
     onAction: function (name) {
-      if (name === 'toc') { buildToc(); document.getElementById('toc').classList.add('on'); toolbar.hide(); return; }
       if (name === 'settings') { document.getElementById('cfg').classList.add('on'); toolbar.hide(); return; }
-      // 亮度/翻页/进度/书签/更多：本批只做视觉，不打开任何面板（等后续批次）
+      if (name === 'bright' || name === 'turn' || name === 'progress' || name === 'toc') {
+        openPanel(name === 'turn' ? 'flip' : name);
+        return;
+      }
+      // 书签/更多：维持视觉占位（Ren 裁定）
     },
     onInteract: function () { /* 互动已由 toolbar 内部重置计时 */ }
   });
   initGlass({ root: toolbar.el });
   syncToolbar();
+}
+
+let panels = null;
+let lastPages = { a: 1, b: 1, total: 1 };
+let currentChapterIdx = 0;
+
+function progressText() {
+  const mode = cfg.progressMode || 'page';
+  if (mode === 'hidden') return '';
+  const pct = Math.round(bookProgress() * 100) + '%';
+  const pages = (lastPages.b > lastPages.a ? lastPages.a + '–' + lastPages.b : String(lastPages.a)) +
+    '/' + lastPages.total;
+  if (mode === 'percent') return pct;
+  if (mode === 'both') return pages + ' · ' + pct;
+  return pages;
+}
+
+function applyUiState() {
+  if (panels) {
+    panels.applyDim(cfg.brightness);
+    panels.applyEye(cfg.eye);
+  }
+  if (reader && reader.setFlipMode) reader.setFlipMode(cfg.flip);
+  syncToolbar();
+}
+
+function panelState() {
+  return {
+    brightness: cfg.brightness,
+    brightLock: cfg.brightLock,
+    eye: cfg.eye,
+    flipMode: cfg.flip,
+    tapTurn: cfg.tapTurn,
+    swipeTurn: cfg.swipeTurn,
+    progress: bookProgress(),
+    progressMode: cfg.progressMode,
+    chapterName: book && book.chapters[currentChapterIdx] ? book.chapters[currentChapterIdx].title : '',
+    bookName: book && book.name ? displayBookName(book.name) : '',
+    author: book && book.author ? book.author : '',
+    chapterCount: book && book.chapters ? book.chapters.length : 0,
+    chapters: book && book.chapters ? book.chapters : [],
+    current: currentChapterIdx,
+    bookmarks: bookmarkSet()
+  };
+}
+
+/** 书签：沿用 snaps 里记过的章（不新增存储格式） */
+function bookmarkSet() {
+  const set = new Set();
+  (snaps || []).forEach(function (s) { if (s && typeof s.chapterIndex === 'number') set.add(s.chapterIndex); });
+  return set;
+}
+
+function persistCfg() { saveConfig(cfg).catch(function () {}); }
+
+function openPanel(kind) {
+  if (!panels) return;
+  if (toolbar) toolbar.hide();
+  const st = panelState();
+  const h = {
+    setBrightness: function (v) { cfg.brightness = v; panels.applyDim(v); persistCfg(); },
+    setBrightLock: function (v) { cfg.brightLock = v; persistCfg(); },
+    setEye: function (v) { cfg.eye = v; panels.applyEye(v); persistCfg(); },
+    setFlipMode: function (v) { cfg.flip = v; reader.setFlipMode(v); persistCfg(); },
+    setTapTurn: function (v) { cfg.tapTurn = v; persistCfg(); },
+    setSwipeTurn: function (v) { cfg.swipeTurn = v; persistCfg(); },
+    setProgressMode: function (v) { cfg.progressMode = v; syncToolbar(); persistCfg(); },
+    seekRatio: function (r) {
+      // 全书绝对偏移比 → 章 + 章内偏移
+      if (!book || !book.chapters || !book.chapters.length) return;
+      const first = book.chapters[0];
+      const last = book.chapters[book.chapters.length - 1];
+      const total = Math.max(1, last.end - first.start);
+      const abs = Math.round(r * total) + first.start;
+      const at = chapterAt(book.chapters, abs);
+      go(at.idx, abs - book.chapters[at.idx].start);
+      syncToolbar();
+    },
+    prevChapter: function () {
+      if (!book) return;
+      const i = Math.max(0, currentChapterIdx - 1);
+      go(i, 0); toastJumped(i); syncToolbar();
+    },
+    nextChapter: function () {
+      if (!book) return;
+      const i = Math.min(book.chapters.length - 1, currentChapterIdx + 1);
+      go(i, 0); toastJumped(i); syncToolbar();
+    },
+    jumpChapter: function (i) { go(i, 0); toastJumped(i); syncToolbar(); }
+  };
+  if (kind === 'bright') panels.openBrightness(st, h);
+  else if (kind === 'flip') panels.openFlip(st, h);
+  else if (kind === 'progress') panels.openProgress(st, h);
+  else if (kind === 'toc') panels.openToc(st, h);
 }
 
 initToolbar();
@@ -1162,6 +1269,7 @@ stage.addEventListener('touchend', function (e) {
   if (!p) return;
   const dir = decideSwipe(p.clientX - t.x, p.clientY - t.y);
   if (!dir) return;                       // 轻点/竖划 → 交给点击分区
+  if (!cfg.swipeTurn) { hint('滑动手势翻页已关闭', 2500); return; }
   turn(dir === 'next' ? reader.nextPage : reader.prevPage);
   swipedAt = Date.now();
   if (e.cancelable) e.preventDefault();   // 抑制随后的 click
@@ -1179,8 +1287,8 @@ stage.addEventListener('click', function (e) {
   const r = view.getBoundingClientRect();
   const x = e.clientX - r.left;
   const w = r.width;
-  if (x < w * 0.30) turn(reader.prevPage);          // 左 30%：上一页
-  else if (x > w * 0.70) turn(reader.nextPage);     // 右 30%：下一页
+  if (x < w * 0.30) { if (cfg.tapTurn) turn(reader.prevPage); else hint('点击翻页已关闭', 2500); }
+  else if (x > w * 0.70) { if (cfg.tapTurn) turn(reader.nextPage); else hint('点击翻页已关闭', 2500); }
   else if (toolbar) toolbar.show();                 // 中 40%：呼出工具栏
 });
 
@@ -1292,6 +1400,8 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   const saved = await loadConfig().catch(function () { return null; });
   if (saved) Object.assign(cfg, saved);
   applyCfg();
+  panels = createPanels();
+  applyUiState();
   checkPersist();
   const storedSnaps = await loadSnaps().catch(function () { return null; });
   if (Array.isArray(storedSnaps)) { snaps = storedSnaps.slice(0, 5); refreshBackButton(); }

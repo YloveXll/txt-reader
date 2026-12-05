@@ -115,6 +115,8 @@ export function createReader(o) {
   let titles = [];                    // {el, ch}
   let lastBlock = null;
   let titleTimer = 0;
+  let flipMode = 'slide';             // slide | sim | fade | none（UI 第二批）
+  let flipRaf = 0;
 
   function setBook(t, chs) { text = t; chapters = chs; }
 
@@ -373,12 +375,77 @@ export function createReader(o) {
     };
   }
 
+  /**
+   * 把「当前页」应用到 flow 上（UI 第二批：四种翻页方式）。
+   *  - slide：原来的 .16s 位移过渡
+   *  - sim  ：逐帧 700ms 慢翻：rotateY 42°(手机)/30°(双页) → 0，亮度 0.8 → 1，纸影按正弦扫过
+   *  - fade ：透明度交叉淡入
+   *  - none ：瞬间切换
+   */
+  function applyPageTransform(dx, animate) {
+    if (flipRaf) { cancelAnimationFrame(flipRaf); flipRaf = 0; }
+    if (!animate || flipMode === 'none') {
+      flow.style.transition = 'none';
+      flow.style.transform = 'translateX(' + dx + 'px)';
+      flow.style.opacity = '1';
+      flow.style.filter = '';
+      stage.style.perspective = '';
+      return;
+    }
+    if (flipMode === 'slide') {
+      flow.style.transition = 'transform .16s ease-out';
+      flow.style.transform = 'translateX(' + dx + 'px)';
+      return;
+    }
+    if (flipMode === 'fade') {
+      flow.style.transition = 'opacity .18s ease-out';
+      flow.style.opacity = '0';
+      flow.style.transform = 'translateX(' + dx + 'px)';
+      requestAnimationFrame(function () { flow.style.opacity = '1'; });
+      return;
+    }
+    // sim：逐帧驱动
+    const startDeg = perView === 2 ? 30 : 42;
+    stage.style.perspective = '1400px';
+    flow.style.transition = 'none';
+    flow.style.transformOrigin = 'left center';
+    const t0 = performance.now();
+    const total = 700;
+    const easeInOutCubic = function (x) {
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+    const step = function (now) {
+      const p = Math.min(1, (now - t0) / total);
+      const e = easeInOutCubic(p);
+      const deg = startDeg * (1 - e);
+      const bright = 0.8 + 0.2 * e;
+      const shadow = Math.sin(Math.PI * p) * 0.28;      // 正弦纸影
+      flow.style.transform = 'translateX(' + dx + 'px) rotateY(' + deg.toFixed(2) + 'deg)';
+      flow.style.filter = 'brightness(' + bright.toFixed(3) + ') drop-shadow(' +
+        (-18 * Math.sin(Math.PI * p)).toFixed(1) + 'px 0 ' + (14 * Math.sin(Math.PI * p)).toFixed(1) +
+        'px rgba(60,40,10,' + shadow.toFixed(3) + '))';
+      if (p < 1) {
+        flipRaf = requestAnimationFrame(step);
+      } else {
+        flipRaf = 0;
+        flow.style.filter = '';
+        flow.style.transform = 'translateX(' + dx + 'px)';
+        stage.style.perspective = '';
+      }
+    };
+    flipRaf = requestAnimationFrame(step);
+  }
+
+  function setFlipMode(m) {
+    if (['slide', 'sim', 'fade', 'none'].indexOf(m) < 0) return;
+    flipMode = m;
+  }
+
   function showPage(p, animate, keepChapter) {
     page = Math.max(0, Math.min(pageCount - 1, p));
     spread = perView === 2 ? Math.floor(page / 2) : page;
     const dx = -spread * perView * (pageW + gap);
-    flow.style.transition = animate ? 'transform .16s ease-out' : 'none';
-    flow.style.transform = 'translateX(' + dx + 'px)';
+    applyPageTransform(dx, animate);
     emitPages();
     if (!keepChapter) {
       // 章名当帧切换：用「章首页列」直接算，不等动画结束后的取字。
@@ -576,6 +643,8 @@ export function createReader(o) {
     render: render,
     setLayout: setLayout,
     refit: refit,
+    setFlipMode: setFlipMode,
+    get flipMode() { return flipMode; },
     nextPage: nextPage,
     prevPage: prevPage,
     position: position,

@@ -85,6 +85,8 @@ export function toolbarCss() {
   margin:${TOOLBAR.progressMarks.margin};border-radius:2px;background:${TOOLBAR.track}}
 .rd-tools .prog .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;
   background:${TOOLBAR.accent};width:0%}
+.rd-tools .prog .pcount{position:absolute;right:0;top:-14px;font-size:11px;
+  color:#8A7C63;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rd-tools .prog .thumb{position:absolute;top:50%;width:${TOOLBAR.thumb}px;height:${TOOLBAR.thumb}px;
   margin-left:calc(${TOOLBAR.thumb}px / -2);transform:translateY(-50%);
   border-radius:50%;background:#FFFDF6;border:1.5px solid ${TOOLBAR.accent};
@@ -137,7 +139,8 @@ export function createToolbar(opts = {}) {
     '  </div>' +
     '</div>' +
     '<div class="bar bot rd-glass">' +
-    '  <div class="prog"><div class="fill" id="rdFill"></div><div class="thumb" id="rdThumb"></div></div>' +
+    '  <div class="prog"><div class="fill" id="rdFill"></div><div class="thumb" id="rdThumb"></div>' +
+    '    <span class="pcount" id="rdPcount"></span></div>' +
     '  <div class="items">' +
     '    <button class="item" data-act="toc">' + svg('list', TOOLBAR.iconPx) + '<span>目录</span></button>' +
     '    <button class="item" data-act="bright">' + svg('sun', TOOLBAR.iconPx) + '<span>亮度</span></button>' +
@@ -203,6 +206,10 @@ export function createToolbar(opts = {}) {
     if (!s) return;
     if (typeof s.title === 'string') $('#rdTitle').textContent = s.title;
     if (typeof s.chapter === 'string') $('#rdChap').textContent = s.chapter;
+    if (typeof s.progressText === 'string') {
+      const pc = $('#rdPcount');
+      if (pc) { pc.textContent = s.progressText; pc.style.display = s.progressText ? '' : 'none'; }
+    }
     if (typeof s.progress === 'number') {
       const p = Math.max(0, Math.min(1, Number(s.progress) || 0));
       const pct = (p * 100).toFixed(2) + '%';
