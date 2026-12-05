@@ -1,0 +1,15 @@
+{
+  "name": "读书",
+  "short_name": "读书",
+  "description": "自用 TXT 小说阅读器：分页阅读、进度本地记忆、可导出整库",
+  "lang": "zh-CN",
+  "start_url": "./app/index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
