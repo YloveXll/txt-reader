@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>同步进度弹窗 v3.7 · 预览</title>
+<style>
+  html,body{margin:0;height:100%;background:#EFEFF4;
+    font-family:"Microsoft YaHei UI",system-ui,-apple-system,sans-serif}
+  /* 模拟阅读器页面（弹窗后面那层），只为截图有上下文 */
+  .fake{position:absolute;inset:0;padding:56px 22px;box-sizing:border-box;color:#2b2b2b}
+  .fake h1{font-size:17px;font-weight:600;margin:0 0 18px;color:#111}
+  .fake p{font-size:15px;line-height:2;margin:0 0 14px;color:#3a3a3c}
+  .bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:#FAFAFC;
+    border-top:1px solid #E5E5EA;display:flex;align-items:center;justify-content:space-between;
+    padding:0 18px;font-size:12px;color:#8E8E93;box-sizing:border-box}
+  .ctl{position:fixed;top:8px;left:8px;z-index:200;font-size:12px}
+</style>
+</head>
+<body>
+<div class="fake">
+  <h1>龙族 · 火之晨曦</h1>
+  <p>路明非从床上坐起来的时候，天还没有亮。窗外的路灯把树影投在天花板上，像一片片浮动的墨。</p>
+  <p>他摸了摸枕头底下的手机，屏幕亮起来，五点四十七分。距离闹钟还有十三分钟，但他已经睡不着了。</p>
+  <p>昨天夜里下过雨，空气里有股潮湿的土腥味。他起身推开窗，风灌进来，带着一点凉。</p>
+  <div class="bar"><span>第 12 章 · 3 页 / 共 97 页</span><span>12:04</span></div>
+</div>
+
+<script type="module">
+  import { createSyncSheet } from '../src/syncdlg.js';
+
+  const q = new URLSearchParams(location.search);
+  const state = q.get('state') === 'offline' ? 'offline' : 'online';
+  const now = Date.now();
+  const sheet = createSyncSheet();
+
+  const data = state === 'online'
+    ? {
+        bookTitle: '龙族 · 火之晨曦',
+        lead: { name: 'iPhone 17 Pro', kind: 'phone', chapter: 12, lastSeen: now - 13 * 60 * 1000, online: true },
+        me: { name: 'Windows', kind: 'desktop', chapter: 9 },
+        hintCount: 0,
+        now
+      }
+    : {
+        bookTitle: '龙族 · 火之晨曦',
+        lead: { name: '蛟龙 16 Pro', kind: 'desktop', chapter: 15, lastSeen: now - 2 * 60 * 60 * 1000, online: false },
+        me: { name: 'iPhone', kind: 'phone', chapter: 9 },
+        hintCount: 0,
+        now
+      };
+
+  // 供截图脚本调用
+  window.__open = () => sheet.open(data);
+  // 自动打开（等一帧，让样式注入生效）
+  requestAnimationFrame(() => { window.__opened = sheet.open(data); });
+  window.__state = state;
+</script>
+</body>
+</html>

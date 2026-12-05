@@ -70,20 +70,6 @@
             color:#1f2933; background:#eef4ff; border-top:1px solid #cfdcf7; }
   #newver button { margin-left:8px; border:0; background:#2f6feb; color:#fff;
                    padding:5px 12px; border-radius:8px; font-size:13px; }
-  /* 4b：同步提示 / 冲突选择（自定义弹窗，能标出「更远的那条」） */
-  #syncask { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.35);
-             display:none; align-items:center; justify-content:center; padding:20px; }
-  #syncask.on { display:flex; }
-  #syncask .box { background:var(--bg); color:var(--fg); border-radius:12px; max-width:420px; width:100%;
-                  padding:18px; box-shadow:0 12px 40px rgba(0,0,0,.25);
-                  font:14px/1.6 "Microsoft YaHei UI",system-ui,sans-serif; }
-  #syncask .t { margin:0 0 6px; font-weight:600; }
-  #syncask .d { color:var(--dim); font-size:13px; line-height:1.7; white-space:pre-line; margin-bottom:14px; }
-  #syncask .d b { color:var(--fg); }
-  #syncask .acts { display:flex; gap:10px; justify-content:flex-end; }
-  #syncask button { border:1px solid var(--line); background:transparent; color:var(--fg);
-                    padding:8px 14px; border-radius:9px; font-size:14px; }
-  #syncask button.primary { background:#2f6feb; border-color:#2f6feb; color:#fff; }
 </style>
 </head>
 <body>
@@ -135,6 +121,10 @@
         placeholder="26 位同步码，可带 - 分组；生成后自动填入"
         style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg)"></div>
     <div class="row"><span>同步状态</span><span id="syncstat" style="width:auto;color:var(--fg)">未启用</span></div>
+    <div class="row"><span>设备名称</span><span id="devnametext" style="width:auto;color:var(--fg)">—</span>
+      <div class="seg" style="flex:none"><button id="btnDevName">改名</button></div></div>
+    <div class="row" style="color:var(--dim);font-size:12px;line-height:1.5;padding-top:0">
+      对方设备上会显示这个名称。</div>
     <div class="row" style="color:var(--dim);font-size:12px;line-height:1.5;padding-top:0">
       只同步「读到哪」，字号/背景这些设置不同步。同步码是唯一凭证，别丢；换码后旧码作废。</div>
     <div class="row"><span>进度码</span><div class="seg">
@@ -144,7 +134,7 @@
         placeholder="生成后会显示在这里；也可以把别处复制来的码粘进来，再点「粘贴进度码」"
         style="flex:1;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);resize:vertical"></textarea></div>
     <div class="row"><span>数据</span><div class="seg"><button id="btnReload">重新选书</button></div></div>
-    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.8.0</span>
+    <div class="row"><span>版本</span><span id="ver" style="width:auto;color:var(--fg)">0.9.0</span>
       <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
   </div>
 </div>
@@ -152,11 +142,7 @@
 <input id="impfile" type="file" accept=".json,application/json" hidden>
 
 <div id="hint"></div>
-<div id="syncask"><div class="box">
-  <p class="t" id="asktitle"></p>
-  <div class="d" id="askbody"></div>
-  <div class="acts"><button id="askB"></button><button id="askA" class="primary"></button></div>
-</div></div>
+
 <div id="newver">新版本已就绪，下次打开生效<button id="btnUpdate">立即更新</button></div>
 
 <script type="module">
@@ -169,8 +155,9 @@ import { pushSnap, prevSnap, snapLabel } from '../src/snaps.js';
 import { crc32, makeBookSig, anchorBeforeHash, encodeProgress, decodeProgress, findChapter } from '../src/rdcode.js';
 import { decideSwipe } from '../src/swipe.js';
 import { generateCode, formatCode, normalizeCode, isValidCode, deriveKey, encryptPayload, decryptPayload, decideSync, makeDebouncer } from '../src/sync.js';
+import { createSyncSheet, showToast, defaultDeviceName, deviceKind, hintVisible, SPEC as SYNC_SPEC } from '../src/syncdlg.js';
 
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.9.0';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -285,26 +272,6 @@ function persist() {
 
 /* ---------- 4b 自动同步（方案 v3 §9 / G15：只同步位置，密文上云） ---------- */
 
-/** 自定义两选一弹窗：返回 'a' | 'b' | null（点遮罩=取消） */
-function askTwo(title, bodyHtml, aLabel, bLabel) {
-  return new Promise(function (resolve) {
-    const wrap = document.getElementById('syncask');
-    document.getElementById('asktitle').textContent = title;
-    document.getElementById('askbody').innerHTML = bodyHtml;
-    const a = document.getElementById('askA'), b = document.getElementById('askB');
-    a.textContent = aLabel; b.textContent = bLabel;
-    function done(v) {
-      wrap.classList.remove('on');
-      a.onclick = b.onclick = wrap.onclick = null;
-      resolve(v);
-    }
-    a.onclick = function (e) { e.stopPropagation(); done('a'); };
-    b.onclick = function (e) { e.stopPropagation(); done('b'); };
-    wrap.onclick = function () { done(null); };
-    wrap.classList.add('on');
-  });
-}
-
 /**
  * 同步服务地址：
  *  - 从网关域名（…app.tcloudbase.com）打开 → 同源相对路径 /sync（换域名不用改代码）
@@ -323,12 +290,40 @@ function defaultSyncEndpoint() {
 const SYNC_ENDPOINT = defaultSyncEndpoint();
 const SYNC_STORE = 'rd.sync.v1';
 const SYNC_DEVICE = 'rd.device.v1';
+const SYNC_DEVNAME = 'rd.deviceName.v1';
+const SYNC_HINT = 'rd.deviceNameHintCount.v1';
 const SYNC_DEBOUNCE_MS = 3000;
 
 let syncCfg = readSyncCfg();
 let lastSavedAt = 0;
 let syncKey = null;
 let syncBusy = false;
+let heartbeatTimer = 0;
+const syncSheet = createSyncSheet();
+
+/** 设备名（v3.7 §3）：默认按平台给，用户可在设置页改，随同步数据带给对方 */
+function deviceName() {
+  let name = '';
+  try { name = localStorage.getItem(SYNC_DEVNAME) || ''; } catch (e) {}
+  return name || defaultDeviceName(navigator.userAgent);
+}
+
+function setDeviceName(name) {
+  const v = String(name || '').trim().slice(0, 20);
+  try {
+    if (v) localStorage.setItem(SYNC_DEVNAME, v);
+    else localStorage.removeItem(SYNC_DEVNAME);
+  } catch (e) {}
+  refreshDeviceNameUI();
+}
+
+function hintCount() {
+  try { return Number(localStorage.getItem(SYNC_HINT) || 0) || 0; } catch (e) { return 0; }
+}
+
+function bumpHintCount() {
+  try { localStorage.setItem(SYNC_HINT, String(hintCount() + 1)); } catch (e) {}
+}
 
 function readSyncCfg() {
   try {
@@ -376,9 +371,43 @@ function fmtTime(ms) {
 function refreshSyncUI() {
   const box = document.getElementById('syncbox');
   if (box && document.activeElement !== box) box.value = syncCfg.code ? formatCode(syncCfg.code) : '';
+  refreshDeviceNameUI();
   if (!syncCfg.code) { setSyncStatus('未启用'); return; }
   if (!syncBase()) { setSyncStatus('已填码，但服务地址未配置'); return; }
   setSyncStatus('已启用 · 上次同步 ' + fmtTime(syncCfg.lastSyncAt));
+}
+
+/** 设置页「设备名称」模块（v3.7 §3） */
+function refreshDeviceNameUI() {
+  const el = document.getElementById('devnametext');
+  if (el) el.textContent = deviceName();
+}
+
+document.getElementById('btnDevName').addEventListener('click', function () {
+  const cur = deviceName();
+  const v = window.prompt('设备名称（最多 20 字，对方设备上会显示这个名称）：', cur);
+  if (v === null) return;
+  setDeviceName(v);
+  hint('设备名称已改为「' + deviceName() + '」', 5000);
+  // 改名后立刻上报一次，让对方尽快看到新名字
+  if (book && syncCfg.code) {
+    const p = reader.position();
+    if (p.off !== null && p.off !== undefined) {
+      uploadPos({ chapterIndex: p.idx, offset: p.off, at: Date.now() }).catch(function () {});
+    }
+  }
+});
+
+/** v3.7 §4：阅读器打开期间每 60s 上报一次 lastSeen（随同步通道） */
+function startHeartbeat() {
+  if (heartbeatTimer) return;
+  heartbeatTimer = setInterval(function () {
+    if (!book || !syncCfg.code) return;
+    if (document.visibilityState !== 'visible') return;
+    const p = reader.position();
+    if (p.off === null || p.off === undefined) return;
+    uploadPos({ chapterIndex: p.idx, offset: p.off, at: Date.now() }).catch(function () {});
+  }, SYNC_SPEC.heartbeatMs);
 }
 
 async function syncEnsureKey() {
@@ -415,7 +444,10 @@ async function uploadPos(rec) {
       chapterIndex: rec.chapterIndex,
       offset: rec.offset,
       at: rec.at,
-      bookSig: book.sig || ''
+      bookSig: book.sig || '',
+      // v3.7 §3/§4：设备名与心跳时间随同步数据带上（同一加密 blob，服务端仍只见密文）
+      deviceName: deviceName(),
+      lastSeen: Date.now()
     });
     await syncCall('put', { deviceId: deviceId(), blob: box, updatedAt: rec.at });
     syncCfg.lastSyncAt = Date.now();
@@ -460,36 +492,8 @@ async function pullOnce() {
       screenChars: charsPerScreen()
     });
     if (d.kind === 'same' || d.kind === 'behind' || d.kind === 'local-ahead') return;
-    if (d.kind === 'conflict') {
-      const far = d.highlight === 'remote' ? 'remote' : 'local';
-      const line = function (who, pos) {
-        const t = '第 ' + (pos.chapterIndex + 1) + ' 章 · 偏移 ' + pos.offset;
-        return (who === far ? '<b>' : '') + t + (who === far ? '（更远）</b>' : '');
-      };
-      const pick = await askTwo(
-        '两端都有新进度',
-        '远端：' + line('remote', remote) + '\n本机：' + line('local', local) + '\n\n默认选更远的那条。',
-        far === 'remote' ? '接远端' : '留在本机',
-        far === 'remote' ? '留在本机' : '接远端'
-      );
-      const goRemote = (pick === 'a' && far === 'remote') || (pick === 'b' && far === 'local');
-      if (goRemote) { go(remote.chapterIndex, remote.offset); syncCfg.lastSyncAt = Date.now(); writeSyncCfg(); }
-      return;
-    }
-    if (d.kind === 'remote-ahead' && d.prompt) {
-      const mins = Math.max(1, Math.round((Date.now() - (remote.updatedAt || Date.now())) / 60000));
-      const pick = await askTwo(
-        '接手机的位置',
-        '另一次读到：第 ' + (remote.chapterIndex + 1) + ' 章 · 偏移 ' + remote.offset +
-          '\n上次更新：' + mins + ' 分钟前\n\n本机：第 ' + (local.chapterIndex + 1) + ' 章 · 偏移 ' + local.offset,
-        '接过去', '留在这里'
-      );
-      if (pick === 'a') {
-        go(remote.chapterIndex, remote.offset);
-        syncCfg.lastSyncAt = Date.now();
-        writeSyncCfg();
-      }
-    }  } catch (e) {
+    await showSyncSheet(local, remote, d);
+  } catch (e) {
     /* 网络抖动不打扰阅读 */
   } finally {
     syncBusy = false;
@@ -506,6 +510,47 @@ function charsPerScreen() {
     if (!total || pages < 2) return 600;
     return Math.max(200, Math.round((total / pages) * per));
   } catch (e) { return 600; }
+}
+
+/**
+ * 弹「同步进度弹窗 v3.7」（规格 §2/§3/§4/§8）并按选择跳转 + 玻璃 toast（§7）。
+ * 领先方 = 进度更靠后的那台（冲突时按 decideSync 的 highlight）。
+ */
+async function showSyncSheet(local, remote, decision) {
+  const leadIsRemote = decision.highlight !== 'local';
+  const remoteName = String(remote.deviceName || '另一台设备').slice(0, 20);
+  const remoteKind = remote.kind === 'desktop' ? 'desktop' : 'phone';
+  const lead = {
+    name: leadIsRemote ? remoteName : deviceName(),
+    kind: leadIsRemote ? remoteKind : deviceKind(navigator.userAgent),
+    chapter: leadIsRemote ? remote.chapterIndex : local.chapterIndex,
+    lastSeen: leadIsRemote ? (remote.lastSeen || remote.updatedAt || Date.now()) : Date.now()
+  };
+  const mine = {
+    name: deviceName(),
+    kind: deviceKind(navigator.userAgent),
+    chapter: local.chapterIndex
+  };
+
+  const count = hintCount();
+  bumpHintCount();                       // §9：弹窗出现即 +1，与选择结果无关
+
+  const pick = await syncSheet.open({
+    bookTitle: book ? book.name : '',
+    lead: lead,
+    me: mine,
+    hintCount: count
+  });
+
+  const targetChapter = leadIsRemote ? remote.chapterIndex : local.chapterIndex;
+  if (pick === 'adopt' && leadIsRemote) {
+    go(remote.chapterIndex, remote.offset);
+    syncCfg.lastSyncAt = Date.now();
+    writeSyncCfg();
+    showToast('书页已翻至第 ' + (remote.chapterIndex + 1) + ' 章');
+  } else {
+    showToast('书页停在第 ' + (targetChapter + 1) + ' 章');
+  }
 }
 
 document.getElementById('btnSyncGen').addEventListener('click', function () {
@@ -636,6 +681,7 @@ function openBook(name, text, encoding, chapters, pos) {
   const idx = pos && typeof pos.chapterIndex === 'number' ? Math.min(pos.chapterIndex, chapters.length - 1) : 0;
   go(idx, pos ? pos.offset : 0);
   buildToc();
+  startHeartbeat();
   // 4b：打开书后拉一次远端位置（只提示、不静默跳）
   setTimeout(function () { pullOnce(); }, 1200);
 }
