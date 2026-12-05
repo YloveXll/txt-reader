@@ -30,7 +30,8 @@
   #view { position:relative; width:100%; height:100%; overflow:hidden; }
   #flow { column-fill:auto; will-change:transform; transition:transform .16s ease-out; }
   #flow p { margin:0 0 .62em; text-indent:2em; word-break:break-word; text-align:justify; }
-  #bar { position:fixed; top:0; left:0; right:0; height:52px; z-index:20; display:flex;
+  #bar { display:none !important; } /* UI 第一批：阅读页顶栏由 .rd-tools 取代 */
+  #bar.legacy { position:fixed; top:0; left:0; right:0; height:52px; z-index:20; display:flex;
          align-items:center; gap:8px; padding:0 10px; background:var(--bar);
          backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
          font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; font-size:14px; }
@@ -191,7 +192,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.9.5</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.10.0</span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -216,10 +217,12 @@ import { decideSwipe } from '../src/swipe.js';
 import { generateCode, formatCode, normalizeCode, isValidCode, deriveKey, encryptPayload, decryptPayload, decideSync, makeDebouncer } from '../src/sync.js';
 import { createSyncSheet, showToast, defaultDeviceName, deviceKind, hintVisible, SPEC as SYNC_SPEC } from '../src/syncdlg.js';
 import { displayBookName } from '../src/bookname.js';
+import { createToolbar } from '../src/toolbar.js';
+import { initGlass } from '../src/glass.js';
 import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 
-const APP_VERSION = '0.9.5';
+const APP_VERSION = '0.10.0';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
@@ -237,14 +240,59 @@ const reader = createReader({
   onTitle: function (ch, i, total) {
     document.getElementById('ttl').textContent =
       (ch.vol ? ch.vol + ' · ' : '') + ch.title + '  (' + (i + 1) + '/' + total + ')';
+    syncToolbar();
   },
   onPages: function (p, total) {
     // 双页时显示当前页区间：13–14/52
     const per = reader.pagesPerView || 1;
     const a = p + 1, b = Math.min(p + per, total);
     document.getElementById('pgs').textContent = (per > 1 && b > a ? a + '–' + b : String(a)) + '/' + total;
+    syncToolbar();
   }
 });
+
+/* ---------- UI 第一批：阅读页玻璃工具栏（规格二/三） ---------- */
+let toolbar = null;
+
+/** 全书进度：以「首章起点 → 末章终点」的总字数为一整条 */
+function bookProgress() {
+  try {
+    if (!book || !book.chapters || !book.chapters.length) return 0;
+    const first = book.chapters[0];
+    const last = book.chapters[book.chapters.length - 1];
+    const total = Math.max(1, last.end - first.start);
+    const p = reader.position();
+    const ch = book.chapters[p.idx];
+    const abs = (ch ? ch.start - first.start : 0) + (p.off || 0);
+    return Math.max(0, Math.min(1, abs / total));
+  } catch (e) { return 0; }
+}
+
+function syncToolbar() {
+  if (!toolbar || !book) return;
+  const ch = book.chapters[reader.chapterIndex];
+  toolbar.set({
+    title: displayBookName(book.name),
+    chapter: ch ? ch.title : '',
+    progress: bookProgress()
+  });
+}
+
+function initToolbar() {
+  if (toolbar) return;
+  toolbar = createToolbar({
+    onAction: function (name) {
+      if (name === 'toc') { buildToc(); document.getElementById('toc').classList.add('on'); toolbar.hide(); return; }
+      if (name === 'settings') { document.getElementById('cfg').classList.add('on'); toolbar.hide(); return; }
+      // 亮度/翻页/进度/书签/更多：本批只做视觉，不打开任何面板（等后续批次）
+    },
+    onInteract: function () { /* 互动已由 toolbar 内部重置计时 */ }
+  });
+  initGlass({ root: toolbar.el });
+  syncToolbar();
+}
+
+initToolbar();
 
 function applyCfg() {
   // 改样式前先记住当前位置：分页引擎靠这个字符偏移回到同一句（条2）
@@ -1126,10 +1174,14 @@ stage.addEventListener('touchend', function (e) {
 stage.addEventListener('click', function (e) {
   if (Date.now() - swipedAt < 500) return;   // 刚滑过，别把这一下当点击
   if (!book) return;
+  // 工具栏可见时：点正文只隐藏，不翻页（规格二·行为）
+  if (toolbar && toolbar.visible) { toolbar.hide(); return; }
   const r = view.getBoundingClientRect();
   const x = e.clientX - r.left;
-  if (x >= r.width / 2) turn(reader.nextPage);
-  else turn(reader.prevPage);
+  const w = r.width;
+  if (x < w * 0.30) turn(reader.prevPage);          // 左 30%：上一页
+  else if (x > w * 0.70) turn(reader.nextPage);     // 右 30%：下一页
+  else if (toolbar) toolbar.show();                 // 中 40%：呼出工具栏
 });
 
 window.addEventListener('keydown', function (e) {
