@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>翻页面板-手机</title>
+</head>
+<body style="margin:0;padding:24px 8px;background:#EFE9DA">
+<style>
+*{box-sizing:border-box} .p2d{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#3B2F22}
+.p2d .ph{position:relative;width:340px;height:600px;margin:0 auto;border-radius:38px;overflow:hidden;background:#F7F2E7;box-shadow:0 14px 44px rgba(80,60,20,.22)}
+.p2d .st{display:flex;justify-content:space-between;padding:14px 24px 0;font-size:12.5px;font-weight:600;position:relative;z-index:8}
+.p2d .stage{position:absolute;inset:0;top:34px;overflow:hidden;perspective:1100px}
+.p2d .page{position:absolute;inset:0;padding:18px 30px 90px;font-family:"Songti SC","STSong",serif;background:#F7F2E7;will-change:transform,filter}
+.p2d .page h3{font-size:21px;margin:0 0 4px;font-weight:700}
+.p2d .page .sub{font-size:12px;color:#8A795C;font-family:-apple-system,"PingFang SC",sans-serif;margin-bottom:20px}
+.p2d .page p{font-size:16.5px;line-height:2.05;text-indent:2em;margin:0 0 14px}
+.p2d .page .pn{position:absolute;bottom:104px;left:0;right:0;text-align:center;font-size:11.5px;color:#A08C66;font-family:-apple-system,"PingFang SC",sans-serif}
+.p2d .page .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(60,45,20,.28),rgba(60,45,20,0) 55%);opacity:0}
+.p2d .glass{position:relative;background:rgba(255,255,255,.08);-webkit-backdrop-filter:blur(3px) saturate(160%);backdrop-filter:blur(3px) saturate(160%);box-shadow:inset 2px -2px 1px -1px rgba(255,255,255,.8),inset -2px 2px 1px -1px rgba(255,255,255,.8),inset 6px -6px 1px -6px rgba(255,255,255,.45),inset -6px 6px 1px -6px rgba(255,255,255,.45),inset 0 0 3px rgba(96,74,32,.2),0 10px 28px rgba(90,70,30,.16);overflow:hidden;isolation:isolate}
+.p2d .glass .spec{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:linear-gradient(155deg,rgba(255,255,255,.95),rgba(255,255,255,.18) 32%,rgba(255,255,255,.04) 58%,rgba(255,255,255,.55));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:3}
+.p2d .glass .glow{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(45deg,rgba(255,255,255,.5),transparent 25%,transparent 75%,rgba(255,255,255,.5));filter:blur(3px);opacity:.9;pointer-events:none;z-index:2}
+.p2d .glass .hl{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;background:radial-gradient(130px 64px at var(--hx,50%) var(--hy,50%),rgba(255,255,255,.38),transparent 70%);opacity:0;transition:opacity .18s}
+.p2d .panel{position:absolute;left:12px;right:12px;bottom:118px;border-radius:24px;z-index:20;transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s}
+.p2d .panel.hide{transform:translateY(16px);opacity:0;pointer-events:none}
+.p2d .inner{position:relative;z-index:4;padding:16px 18px 8px}
+.p2d .inner h4{margin:0 0 12px;font-size:13px;color:#5C4B32}
+.p2d .cards{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:4px}
+.p2d .card{border:1.5px solid rgba(120,95,50,.25);border-radius:14px;padding:10px 12px;cursor:pointer;background:rgba(255,253,246,.35)}
+.p2d .card.sel{border-color:#B08D4F;background:rgba(176,141,79,.1)}
+.p2d .card .n{font-size:14.5px;font-weight:600}.p2d .card .d{font-size:11.5px;color:#8A795C;margin-top:2px}
+.p2d .rrow{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid rgba(120,95,50,.14)}
+.p2d .rrow .t1{font-size:14.5px}.p2d .rrow .t2{font-size:11.5px;color:#8A795C;margin-top:2px}
+.p2d .sw{width:48px;height:28px;border-radius:14px;background:rgba(120,95,50,.28);position:relative;cursor:pointer;flex:none;transition:background .2s;touch-action:manipulation}
+.p2d .sw i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#FFFDF6;box-shadow:0 1px 4px rgba(90,70,30,.35);transition:left .22s cubic-bezier(.32,.72,0,1)}
+.p2d .sw.on{background:#4CAF50}.p2d .sw.on i{left:22px}
+.p2d .done{display:block;width:100%;margin:2px 0 10px;padding:9px;border:0;border-radius:12px;background:#B08D4F;color:#FFFDF6;font-size:13.5px;cursor:pointer}
+.p2d .bar{position:absolute;left:12px;right:12px;bottom:14px;border-radius:24px;z-index:20}
+.p2d .bar .bin{position:relative;z-index:4;padding:10px 6px 8px}
+.p2d .prog{position:relative;height:3px;margin:2px 12px 10px;border-radius:2px;background:rgba(120,95,50,.22)}
+.p2d .prog i{position:absolute;left:0;top:0;bottom:0;width:2%;border-radius:2px;background:#B08D4F}
+.p2d .prog b{position:absolute;top:50%;left:2%;width:13px;height:13px;margin-left:-6.5px;transform:translateY(-50%);border-radius:50%;background:#FFFDF6;border:1.5px solid #B08D4F}
+.p2d .items{display:flex;justify-content:space-between}
+.p2d .it{width:52px;text-align:center;font-size:10px;color:#5C4B32;cursor:pointer}.p2d .it svg{display:block;margin:0 auto 3px}
+.p2d .it.act{color:#B08D4F;font-weight:600}
+.p2d .toast{position:absolute;left:50%;bottom:210px;transform:translateX(-50%) translateY(8px);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);border-radius:999px;padding:8px 18px;font-size:13px;color:#3B2F22;box-shadow:0 6px 20px rgba(90,70,30,.18);opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;z-index:30}
+.p2d .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.p2d .cap{width:340px;margin:10px auto 0;font-size:12.5px;color:#8A795C;text-align:center;line-height:1.7}
+</style>
+<div class="p2d">
+ <div class="ph">
+  <div class="st"><span>21:47</span><span>5G ▂▄▆</span></div>
+  <div class="stage" id="stage2d"></div>
+  <div class="toast" id="toast2d"></div>
+  <div class="panel glass" id="panel2d"><div class="inner">
+   <h4>翻页方式</h4>
+   <div class="cards">
+    <div class="card" data-m="slide"><div class="n">滑动</div><div class="d">新页从侧边滑入</div></div>
+    <div class="card sel" data-m="sim"><div class="n">仿真</div><div class="d">像纸页翻起</div></div>
+    <div class="card" data-m="fade"><div class="n">淡入</div><div class="d">新页渐渐显现</div></div>
+    <div class="card" data-m="none"><div class="n">无动画</div><div class="d">立刻换页</div></div>
+   </div>
+   <div class="rrow"><div><div class="t1">点击翻页</div><div class="t2">关掉后点两侧不翻页</div></div><div class="sw on" data-sw="tap"><i></i></div></div>
+   <div class="rrow"><div><div class="t1">滑动手势翻页</div><div class="t2">关掉后横划不翻页</div></div><div class="sw on" data-sw="swipe"><i></i></div></div>
+   
+  </div><div class="hl"></div><div class="spec"></div><div class="glow"></div></div>
+  <div class="bar glass"><div class="bin"><div class="prog"><i></i><b></b></div>
+   <div class="items">
+    <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>目录</div>
+    <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9"/></svg>亮度</div>
+    <div class="it act" id="reopen2d"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M8 7h8M8 11h8"/></svg>翻页</div>
+    <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4.2-6.4"/></svg>进度</div>
+    <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.7-2.9l-.06-.06A2 2 0 1 1 9.07 5.2l.06.06a1.7 1.7 0 0 0 2.9 1.2V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4Z"/></svg>设置</div>
+   </div></div><div class="hl"></div><div class="spec"></div><div class="glow"></div></div>
+ </div>
+ </div>
+<script>
+(function(){var root=document.currentScript.previousElementSibling;
+ var isChrom=/Chrome|Edg/.test(navigator.userAgent)&&!('ontouchstart'in window&&/Safari/.test(navigator.userAgent)&&!/Chrome/.test(navigator.userAgent));
+ var seq=0;
+ function edge(x,y,w,h,t,b){var dl=x,dr=w-1-x,dt=y,db=h-1-y,vx=0,vy=0;function s(d,B){return d<B?Math.pow(1-d/B,3):0}
+  vy+=s(dt,t);vy-=s(db,b);vx+=s(dl,t);vx-=s(dr,t);return[128+Math.max(-1,Math.min(1,vx))*127,128+Math.max(-1,Math.min(1,vy))*127]}
+ function filt(el,band){var r=el.getBoundingClientRect(),w=Math.max(2,Math.round(r.width)),h=Math.max(2,Math.round(r.height)),P=24,W=w+2*P,H=h+2*P;
+  var cv=document.createElement('canvas');cv.width=W;cv.height=H;var cx=cv.getContext('2d'),im=cx.createImageData(W,H),d=im.data;
+  for(var y=0;y<H;y++)for(var x=0;x<W;x++){var i=(y*W+x)*4;if(x<P||y<P||x>=W-P||y>=H-P){d[i]=128;d[i+1]=128}else{var v=edge(x-P,y-P,w,h,band,band+2);d[i]=v[0];d[i+1]=v[1]}d[i+2]=128;d[i+3]=255}
+  cx.putImageData(im,0,0);var id='p2d'+(++seq);var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('p2d-defs');if(!svg){svg=document.createElementNS(NS,'svg');svg.id='p2d-defs';svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.position='absolute';svg.innerHTML='<defs></defs>';document.body.appendChild(svg)}
+  var defs=svg.querySelector('defs');var f=document.createElementNS(NS,'filter');f.id=id;f.setAttribute('filterUnits','userSpaceOnUse');f.setAttribute('x',-P);f.setAttribute('y',-P);f.setAttribute('width',W);f.setAttribute('height',H);f.setAttribute('color-interpolation-filters','sRGB');
+  function E(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);f.appendChild(e);return e}
+  E('feImage',{href:cv.toDataURL('image/png'),x:-P,y:-P,width:W,height:H,result:'map'});
+  [['r',14.2,'1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'],['g',12,'0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0'],['b',9.8,'0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0']].forEach(function(c){
+   E('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale:c[1],xChannelSelector:'R',yChannelSelector:'G',result:'d'+c[0]});
+   E('feColorMatrix',{in:'d'+c[0],type:'matrix',values:c[2],result:'c'+c[0]})});
+  E('feComposite',{in:'cr',in2:'cg',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'rg'});
+  E('feComposite',{in:'rg',in2:'cb',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0});
+  defs.appendChild(f);el.style.backdropFilter='blur(2px) saturate(160%) url(#'+id+')'}
+ if(isChrom)setTimeout(function(){root.querySelectorAll('.glass').forEach(function(el){try{filt(el,14)}catch(e){}})},60);
+ root.querySelectorAll('.glass').forEach(function(el){el.addEventListener('pointermove',function(e){var r=el.getBoundingClientRect();el.style.setProperty('--hx',((e.clientX-r.left)/r.width*100)+'%');el.style.setProperty('--hy',((e.clientY-r.top)/r.height*100)+'%');var hl=el.querySelector('.hl');if(hl)hl.style.opacity=1})});
+ var PAGES=[
+  {p:['夜里十一点，宿舍的灯已经熄了，只有下铺的台灯还亮着一小团。窗外的雨敲在铁皮棚子上，密密地响。','他把书签夹回书里，揉了揉眼睛。明天还有早八，可这一章不看完，心里总像欠着什么。']},
+  {p:['雨停的时候，天还没亮。他轻手轻脚下了床，鞋底沾着走廊的水渍，一步一个浅浅的印子。','食堂的卷帘门刚拉起一半，蒸汽从里面涌出来，带着豆浆和油条的味道，暖得让人不想走。']},
+  {p:['车开出校门时，太阳刚好爬上对面的楼顶。他把书摊在膝盖上，接着昨晚的地方往下读。','故事里的人正在穿越大荒，而他坐在晃晃悠悠的车厢里，觉得自己也在往某个地方赶去。']}];
+ var stage=root.querySelector('#stage2d'),cur=0,busy=false;
+ function pageEl(i){var d=document.createElement('div');d.className='page';d.innerHTML='<h3>第三章 黄金瞳</h3><div class="sub">龙族 · 第 3 章 / 共 117 章</div>'+PAGES[i].p.map(function(x){return '<p>'+x+'</p>'}).join('')+'<div class="pn">本章第 '+(i+1)+' / 3 页</div><div class="shade"></div>';return d}
+ var curEl=pageEl(0);stage.appendChild(curEl);
+ var mode='sim',tapOn=true,swipeOn=true;
+ var toast=root.querySelector('#toast2d'),tt=0;
+ function showToast(s){toast.textContent=s;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show')},1500)}
+ function easeIO(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+ function simFlip(nx,dir,done){var t0=performance.now(),DUR=700,shade=nx.querySelector('.shade');
+  nx.style.transformOrigin=dir>0?'left center':'right center';
+  if(dir<0)shade.style.background='linear-gradient(270deg,rgba(60,45,20,.28),rgba(60,45,20,0) 55%)';
+  function step(now){var t=Math.min(1,(now-t0)/DUR),e=easeIO(t);
+   var ang=(1-e)*(dir>0?-42:42);
+   nx.style.transform='rotateY('+ang+'deg)';
+   nx.style.filter='brightness('+(0.8+0.2*e)+')';
+   shade.style.opacity=Math.sin(e*Math.PI)*.9;
+   if(t<1)requestAnimationFrame(step);else{nx.style.transform='';nx.style.filter='';shade.style.opacity=0;done()}}
+  requestAnimationFrame(step)}
+ function flip(dir){if(busy)return;var n=cur+dir;if(n<0){showToast('已经是第一页');return}if(n>=PAGES.length){showToast('本章读完了');return}
+  var nx=pageEl(n);
+  if(mode==='none'){stage.replaceChild(nx,curEl);curEl=nx;cur=n;return}
+  busy=true;stage.appendChild(nx);
+  function fin(){stage.removeChild(curEl);curEl=nx;cur=n;busy=false}
+  if(mode==='sim'){simFlip(nx,dir,fin)}
+  else if(mode==='slide'){nx.style.transform='translateX('+(dir>0?100:-100)+'%)';nx.style.boxShadow='0 0 34px rgba(90,70,30,.25)';nx.getBoundingClientRect();nx.style.transition='transform .32s cubic-bezier(.32,.72,0,1)';nx.style.transform='translateX(0)';setTimeout(fin,340)}
+  else{nx.style.opacity=0;nx.getBoundingClientRect();nx.style.transition='opacity .28s ease-out';nx.style.opacity=1;setTimeout(fin,300)}}
+ var panel=root.querySelector('#panel2d');
+ 
+ root.querySelector('#reopen2d').addEventListener('click',function(){panel.classList.remove('hide')});
+ root.querySelectorAll('[data-m]').forEach(function(c){c.addEventListener('pointerdown',function(){root.querySelectorAll('[data-m]').forEach(function(x){x.classList.remove('sel')});c.classList.add('sel');mode=c.dataset.m})});
+ root.querySelectorAll('[data-sw]').forEach(function(sw){sw.addEventListener('pointerdown',function(e){e.preventDefault();sw.classList.toggle('on');var on=sw.classList.contains('on');if(sw.dataset.sw==='tap')tapOn=on;else swipeOn=on;showToast(on?'已打开':'已关闭')})});
+ var sx=0,sy=0,moved=false;
+ stage.addEventListener('pointerdown',function(e){sx=e.clientX;sy=e.clientY;moved=false});
+ stage.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-sx)>8)moved=true});
+ stage.addEventListener('pointerup',function(e){var dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.4){if(!swipeOn){showToast('滑动手势翻页已关');return}flip(dx<0?1:-1);return}
+  if(moved)return;
+  if(!tapOn){showToast('点击翻页已关');return}
+  var r=stage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+  if(x<.4)flip(-1);else if(x>.6)flip(1)});
+})();
+</script>
+</body>
+</html>

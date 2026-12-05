@@ -93,59 +93,57 @@ export function panelCss() {
 .rdp .ch .tag{flex:none;font-size:11px;font-weight:600;color:#FFF;background:#B08D4F;
   padding:2px 7px;border-radius:999px}
 .rdp .ch .bm{flex:none;color:#B08D4F;font-size:13px}
-/* 修复：亮度/翻页/进度是「悬浮玻璃卡」，只有目录是大 sheet */
+/* 悬浮玻璃面板 —— 数值取自 Ren 定版原型（prototypes-clean：.panel / .inner / .card / .seg）
+   手机：left/right 12、圆角 24、底边距 92（贴底栏上方）
+   电脑：窗口宽 50% 居中、圆角 24、底边距 92
+   玻璃：不覆盖 .rd-glass，原样配方（白 .08 + blur 3px + saturate 160% + 镜面环 + 内外阴影） */
 .rdpf{position:fixed;inset:0;z-index:62;display:none}
 .rdpf.on{display:block}
 .rdpf .clicker{position:absolute;inset:0;background:transparent}
-.rdpf .card{position:absolute;left:${PANEL.margin}px;right:${PANEL.margin}px;
-  bottom:calc(env(safe-area-inset-bottom,0px) + ${PANEL.floatBottom}px);
-  border-radius:22px;padding:16px 18px 14px;box-sizing:border-box;
-  opacity:0;transform:translateY(14px) scale(.98);transform-origin:bottom center;
-  transition:opacity ${PANEL.enterMs}ms ${PANEL.curve}, transform ${PANEL.enterMs}ms ${PANEL.curve}}
+.rdpf .card{position:absolute;left:12px;right:12px;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 92px);
+  border-radius:24px;opacity:0;transform:translateY(12px) scale(.985);
+  transform-origin:bottom center;
+  transition:opacity 380ms cubic-bezier(.32,.72,0,1),transform 380ms cubic-bezier(.32,.72,0,1)}
 .rdpf.on .card{opacity:1;transform:translateY(0) scale(1)}
-.rdpf .ttl{font-size:15px;font-weight:700;color:#3A3226;margin:0 0 10px}
-.rdpf .row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:.5px solid rgba(120,95,50,.12)}
-.rdpf .row:last-child{border-bottom:0}
-.rdpf .row .k{font-size:14.5px;color:#3A3226;flex:none}
-.rdpf .row .v{margin-left:auto;font-size:13px;color:#6E5F49;font-variant-numeric:tabular-nums}
-.rdpf .seg{display:flex;gap:6px;flex:1;flex-wrap:wrap}
-.rdpf .seg button{padding:6px 11px;border:1px solid rgba(120,95,50,.3);background:rgba(255,255,255,.35);
-  color:#3A3226;border-radius:9px;font-size:13px;white-space:nowrap;
-  transition:transform 120ms cubic-bezier(0.23,1,0.32,1),background-color 120ms}
-.rdpf .seg button.on{background:rgba(176,141,79,.22);border-color:#B08D4F;color:#5B4420;font-weight:600}
-.rdpf .seg button:active{transform:scale(.97)}
-.rdpf .big{font-size:38px;font-weight:700;line-height:1;color:#3A3226;font-variant-numeric:tabular-nums}
-.rdpf .chap{font-size:13px;color:#6E5F49;margin-top:4px}
-.rdpf .btns{display:flex;gap:8px;margin-top:10px}
-.rdpf .btns button{flex:1;height:40px;border-radius:11px;border:1px solid rgba(120,95,50,.28);
-  background:rgba(255,255,255,.4);color:#3A3226;font-size:14px;
-  transition:transform 120ms cubic-bezier(0.23,1,0.32,1),background-color 120ms}
-.rdpf .btns button:active{transform:scale(.97);background:rgba(120,95,50,.12)}
-@media (min-width:900px){
-  .rdpf .card{left:50%;right:auto;width:560px;margin-left:-280px}
-}
-/* v0.11.2 长相类返工：面板更宽更紧、玻璃均匀、行内小字、滑杆两端图标 */
-.rdpf .card{display:flex;flex-direction:column;
-  background:rgba(252,248,240,.93);
-  -webkit-backdrop-filter:blur(20px) saturate(170%);
-  backdrop-filter:blur(20px) saturate(170%);
-  max-height:calc(100dvh - 210px);overflow:hidden}
-.rdpf .fbody{display:flex;flex-direction:column;min-height:0;overflow:auto;
-  -webkit-overflow-scrolling:touch}
-.rdpf .ttl{margin:0 0 6px}
-.rdpf .row{padding:7px 0;align-items:flex-start}
+.rdpf .inner{position:relative;z-index:4;padding:16px 18px 8px}
+.rdpf .inner.pb12{padding-bottom:12px}
+.rdpf .ttl{font-size:15px;font-weight:700;color:#3A3226;margin:0 0 8px}
+.rdpf .row{display:flex;align-items:flex-start;gap:12px;padding:6px 0}
 .rdpf .row .col{display:flex;flex-direction:column;flex:1;min-width:0;gap:3px}
 .rdpf .row .line{display:flex;align-items:center;gap:12px}
-.rdpf .row .sub{font-size:11.5px;line-height:15px;color:#7A6C55}
+.rdpf .row .k{font-size:14.5px;color:#3A3226}
+.rdpf .row .v{margin-left:auto;font-size:13px;color:#5C4B32;font-variant-numeric:tabular-nums}
+.rdpf .row .sub{font-size:11.5px;line-height:15px;color:#8A795C}
 .rdpf .sunrow{display:flex;align-items:center;gap:10px;padding:2px 0 4px}
-.rdpf .sunrow .ic{flex:none;display:flex;align-items:center;color:#8A7C63}
+.rdpf .sunrow .ic{flex:none;display:flex;align-items:center;color:#6E5F49}
 .rdpf .sunrow .rd-drop-track{flex:1}
-.rdpf .big{font-size:34px}
-.rdpf .btns{margin-top:8px}
+/* 翻页方式：2×2 卡片（原型 .cards / .card） */
+.rdpf .cards{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:2px 0 6px}
+.rdpf .card2{border:1.5px solid rgba(120,95,50,.25);border-radius:14px;padding:10px 12px;
+  background:rgba(255,253,246,.35);color:#3A3226;text-align:left;
+  transition:border-color 140ms,background-color 140ms,transform 120ms cubic-bezier(0.23,1,0.32,1)}
+.rdpf .card2.sel{border-color:#B08D4F;background:rgba(176,141,79,.10)}
+.rdpf .card2:active{transform:scale(.985)}
+.rdpf .card2 .n{font-size:14.5px;font-weight:600}
+.rdpf .card2 .d{font-size:11.5px;color:#8A795C;margin-top:2px}
+/* 进度：大百分比 + 章节 + 分段选择（原型 .big / .seg） */
+.rdpf .big{display:flex;align-items:baseline;gap:10px;padding:2px 0 2px}
+.rdpf .big .pct{font-size:34px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;color:#3A3226}
+.rdpf .big .ch{font-size:13.5px;color:#5C4B32;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rdpf .btns{display:flex;gap:8px;margin:8px 0 2px}
+.rdpf .btns button{flex:1;height:40px;border-radius:11px;border:1px solid rgba(120,95,50,.28);
+  background:rgba(255,253,246,.45);color:#3A3226;font-size:14px;
+  transition:transform 120ms cubic-bezier(0.23,1,0.32,1),background-color 120ms}
+.rdpf .btns button:active{transform:scale(.97);background:rgba(120,95,50,.12)}
+.rdpf .capt{font-size:12.5px;color:#5C4B32;margin-top:10px}
+.rdpf .seg{display:flex;background:rgba(120,95,50,.14);border-radius:11px;padding:3px;margin-top:8px}
+.rdpf .seg button{flex:1;border:0;background:transparent;padding:6px 0;font-size:12.5px;
+  color:#5C4B32;border-radius:8px}
+.rdpf .seg button.sel{background:#FFFDF6;box-shadow:0 1px 4px rgba(90,70,30,.25);font-weight:600}
 @media (min-width:900px){
-  .rdpf .card{width:560px;margin-left:-280px;padding:16px 20px 18px}
-  .rdpf .row{padding:6px 0}
-  .rdpf .big{font-size:36px}
+  .rdpf .card{left:50%;right:auto;width:50%;transform:translate(-50%,12px) scale(.985)}
+  .rdpf.on .card{transform:translate(-50%,0) scale(1)}
 }
 /* 亮度遮罩与护眼层（作用于整页） */
 #rd-dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:35;
@@ -292,7 +290,6 @@ export function createPanels(opts = {}) {
       head.appendChild(v);
       body.appendChild(head);
 
-      // 滑杆两侧：左小太阳、右大太阳（定版原型有）
       const sunRow = doc.createElement('div');
       sunRow.className = 'sunrow';
       const icL = doc.createElement('span');
@@ -344,55 +341,51 @@ export function createPanels(opts = {}) {
 
   /* ---------- 面板 2：翻页 ---------- */
   function openFlip(state, handlers) {
-    openFloat('翻页', function (body) {
-      const modeRow = doc.createElement('div');
-      modeRow.className = 'row';
-      modeRow.style.alignItems = 'flex-start';
-      const mk = doc.createElement('span');
-      mk.className = 'k';
-      mk.textContent = '方式';
-      const seg = doc.createElement('div');
-      seg.className = 'seg';
-      const modes = [['slide', '滑动'], ['sim', '仿真'], ['fade', '淡入'], ['none', '无动画']];
-      const btns = modes.map(function (pair) {
+    openFloat('翻页方式', function (body) {
+      const cards = doc.createElement('div');
+      cards.className = 'cards';
+      const modes = [
+        ['slide', '滑动', '新页从侧边滑入'],
+        ['sim', '仿真', '像纸页翻起'],
+        ['fade', '淡入', '新页渐渐显现'],
+        ['none', '无动画', '立刻换页']
+      ];
+      const btns = modes.map(function (m) {
         const b = doc.createElement('button');
-        b.textContent = pair[1];
-        if (state.flipMode === pair[0]) b.classList.add('on');
+        b.className = 'card2' + (state.flipMode === m[0] ? ' sel' : '');
+        const n = doc.createElement('div');
+        n.className = 'n';
+        n.textContent = m[1];
+        const d = doc.createElement('div');
+        d.className = 'd';
+        d.textContent = m[2];
+        b.appendChild(n);
+        b.appendChild(d);
         b.addEventListener('click', function () {
-          btns.forEach(function (x) { x.classList.remove('on'); });
-          b.classList.add('on');
-          handlers.setFlipMode(pair[0]);
+          btns.forEach(function (x) { x.classList.remove('sel'); });
+          b.classList.add('sel');
+          handlers.setFlipMode(m[0]);
         });
-        seg.appendChild(b);
+        cards.appendChild(b);
         return b;
       });
-      modeRow.appendChild(mk);
-      modeRow.appendChild(seg);
-      body.appendChild(modeRow);
+      body.appendChild(cards);
 
-      const tapRow = doc.createElement('div');
-      tapRow.className = 'row';
-      const tk = doc.createElement('span');
-      tk.className = 'k';
-      tk.textContent = '点击翻页';
-      const tWrap = doc.createElement('span');
-      tWrap.style.marginLeft = 'auto';
-      tWrap.appendChild(createSwitch({ doc, on: state.tapTurn, onChange: handlers.setTapTurn }).el);
-      tapRow.appendChild(tk);
-      tapRow.appendChild(tWrap);
-      body.appendChild(tapRow);
+      body.appendChild(switchRow({
+        doc,
+        label: '点击翻页',
+        sub: '关掉后点两侧不翻页',
+        on: state.tapTurn,
+        onChange: handlers.setTapTurn
+      }));
 
-      const swipeRow = doc.createElement('div');
-      swipeRow.className = 'row';
-      const sk = doc.createElement('span');
-      sk.className = 'k';
-      sk.textContent = '滑动手势翻页';
-      const sWrap = doc.createElement('span');
-      sWrap.style.marginLeft = 'auto';
-      sWrap.appendChild(createSwitch({ doc, on: state.swipeTurn, onChange: handlers.setSwipeTurn }).el);
-      swipeRow.appendChild(sk);
-      swipeRow.appendChild(sWrap);
-      body.appendChild(swipeRow);
+      body.appendChild(switchRow({
+        doc,
+        label: '滑动手势翻页',
+        sub: '关掉后横划不翻页',
+        on: state.swipeTurn,
+        onChange: handlers.setSwipeTurn
+      }));
     });
   }
 
@@ -401,17 +394,20 @@ export function createPanels(opts = {}) {
     openFloat('进度', function (body) {
       const big = doc.createElement('div');
       big.className = 'big';
-      big.textContent = Math.round(state.progress * 100) + '%';
-      const chap = doc.createElement('div');
-      chap.className = 'chap';
-      chap.textContent = state.chapterName || '';
+      const pct = doc.createElement('span');
+      pct.className = 'pct';
+      pct.textContent = Math.round(state.progress * 100) + '%';
+      const ch = doc.createElement('span');
+      ch.className = 'ch';
+      ch.textContent = state.chapterName || '';
+      big.appendChild(pct);
+      big.appendChild(ch);
       body.appendChild(big);
-      body.appendChild(chap);
 
       const syncText = function (v) {
-        big.textContent = Math.round(v * 100) + '%';
+        pct.textContent = Math.round(v * 100) + '%';
         const name = handlers.chapterNameAt ? handlers.chapterNameAt(v) : '';
-        if (name) chap.textContent = name;
+        if (name) ch.textContent = name;
       };
 
       const slider = createDroplet({
@@ -444,58 +440,61 @@ export function createPanels(opts = {}) {
       btns.appendChild(next);
       body.appendChild(btns);
 
-      const modeRow = doc.createElement('div');
-      modeRow.className = 'row';
-      modeRow.style.alignItems = 'flex-start';
-      const mk = doc.createElement('span');
-      mk.className = 'k';
-      mk.textContent = '底部显示';
+      const capt = doc.createElement('div');
+      capt.className = 'capt';
+      capt.textContent = '进度数字显示';
+      body.appendChild(capt);
+
       const seg = doc.createElement('div');
       seg.className = 'seg';
       const modes = [['page', '页码'], ['percent', '百分比'], ['both', '两者'], ['hidden', '隐藏']];
-      const bs = modes.map(function (pair) {
+      const bs = modes.map(function (m) {
         const b = doc.createElement('button');
-        b.textContent = pair[1];
-        if (state.progressMode === pair[0]) b.classList.add('on');
+        b.textContent = m[1];
+        if (state.progressMode === m[0]) b.classList.add('sel');
         b.addEventListener('click', function () {
-          bs.forEach(function (x) { x.classList.remove('on'); });
-          b.classList.add('on');
-          handlers.setProgressMode(pair[0]);
+          bs.forEach(function (x) { x.classList.remove('sel'); });
+          b.classList.add('sel');
+          handlers.setProgressMode(m[0]);
         });
         seg.appendChild(b);
         return b;
       });
-      modeRow.appendChild(mk);
-      modeRow.appendChild(seg);
-      body.appendChild(modeRow);
+      body.appendChild(seg);
     });
   }
 
-  /* ---------- 悬浮玻璃面板（亮度/翻页/进度） ---------- */
+  /* ---------- 悬浮玻璃面板容器（亮度/翻页/进度共用） ---------- */
   const floatRoot = doc.createElement('div');
   floatRoot.className = 'rdpf';
-  floatRoot.innerHTML = '<div class="clicker"></div><div class="card rd-glass"><p class="ttl"></p><div class="fbody"></div></div>';
+  floatRoot.innerHTML =
+    '<div class="clicker"></div>' +
+    '<div class="card rd-glass"><div class="inner"><p class="ttl"></p><div class="fbody"></div></div></div>';
   doc.body.appendChild(floatRoot);
   const $f = (s) => floatRoot.querySelector(s);
   let floatGlassReady = false;
 
   function openFloat(title, build) {
     $f('.ttl').textContent = title;
+    $f('.inner').classList.toggle('pb12', title === '进度');
     const body = $f('.fbody');
     body.textContent = '';
     build(body);
     floatRoot.classList.add('on');
-    // 玻璃在可见后初始化（Chromium 上走 B 档折射），只做一次
     if (!floatGlassReady) {
       try { initGlass({ root: floatRoot }); } catch (e) {}
       floatGlassReady = true;
     }
-    // 面板尺寸/位置变了要重算折射，否则超出现有滤镜区域的部分看起来没磨砂
+    // 面板尺寸变了要按新尺寸重建折射滤镜区域（否则超出的部分没有磨砂）
     setTimeout(function () {
       try { refreshGlass(floatRoot.querySelector('.card')); } catch (e) {}
-    }, 60);
-    // 面板展开动画落定后按真实几何重画滑钮（修「重开面板圆点回零」）
+      const drops = floatRoot.querySelectorAll('.rd-drop-track');
+      Array.prototype.forEach.call(drops, function (el) {
+        if (el.__rdDrop && typeof el.__rdDrop.refresh === 'function') el.__rdDrop.refresh();
+      });
+    }, 80);
     setTimeout(function () {
+      try { refreshGlass(floatRoot.querySelector('.card')); } catch (e) {}
       const drops = floatRoot.querySelectorAll('.rd-drop-track');
       Array.prototype.forEach.call(drops, function (el) {
         if (el.__rdDrop && typeof el.__rdDrop.refresh === 'function') el.__rdDrop.refresh();
