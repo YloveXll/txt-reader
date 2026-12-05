@@ -4,7 +4,7 @@
  * 形态：磨砂玻璃轨道（backdrop-filter blur 20px saturate 180%）+ 顶缘亮边 + 可拖动玻璃球。
  * 交互：球 1:1 跟手；拖动速度驱动拉伸（scaleX 上限 1.28、scaleY 反比）；
  *      松手弹簧回弹带过冲；高光斑随速度偏移；开启时球心内发光（绿）；
- *      桌面点击切换也走拉伸 + 回弹。
+ *      点按切换（不拖动）同样先拉伸再回弹：先按最大拉伸弹一下，再弹簧归位。
  *
  * 纯函数 stretchFor(v) 单独导出，便于单测钉住数值。
  */
@@ -32,6 +32,15 @@ export function stretchFor(v) {
   const sx = Math.min(SWITCH_SPEC.maxStretch, 1 + extra);
   const sy = 1 / sx;                     // 反比，视觉上不被拉薄
   return { sx, sy };
+}
+
+/**
+ * 点按拉伸曲线（纯函数）：p ∈ [0,1] → scaleX，峰值等于 maxStretch。
+ * 用于「轻点切换也要有拉伸」这一项，单测可直接钉住。
+ */
+export function pulseScale(p) {
+  const x = Math.min(1, Math.max(0, Number(p) || 0));
+  return 1 + (SWITCH_SPEC.maxStretch - 1) * Math.sin(x * Math.PI);
 }
 
 const STYLE_ID = 'rd-switch-style-v1';
@@ -94,6 +103,23 @@ export function createSwitch(o = {}) {
     spec.style.opacity = String(0.35 + Math.min(0.5, Math.abs(sx - 1) * 1.6));
   }
 
+  /** 点按拉伸：先拉到上限，再按回弹曲线收回（与拖动同一套拉伸参数） */
+  function pulse() {
+    const t0 = performance.now();
+    const from = baseX();
+    const tick = (now) => {
+      const p2 = Math.min(1, (now - t0) / 260);
+      // 前半程拉长、后半程收回：sin 曲线一波
+      const sx = pulseScale(p2);
+      const sy = 1 / sx;
+      paint(from, sx, sy, 0);
+      if (p2 < 1) { raf = requestAnimationFrame(tick); }
+      else { paint(from, 1, 1, 0); }
+    };
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  }
+
   function settle() {
     const t0 = performance.now();
     const from = parseFloat(knob.dataset.x || String(baseX()));
@@ -151,7 +177,8 @@ export function createSwitch(o = {}) {
     const target = dragging.moved ? (x > max / 2) : !on;   // 没拖动 = 点击切换
     dragging = null;
     try { el.releasePointerCapture(e.pointerId); } catch (err) {}
-    setOn(target, true);
+    setOn(target, false);      // 先按目标归位（不带动画）
+    pulse();                   // 再拉伸一下再回弹（轻点也有拉伸，Ren 第二批 B 项）
   };
   el.addEventListener('pointerup', endDrag);
   el.addEventListener('pointercancel', endDrag);

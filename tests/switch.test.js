@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SWITCH_SPEC, stretchFor } from '../src/switch.js';
+import { SWITCH_SPEC, stretchFor, pulseScale } from '../src/switch.js';
 
 test('开关规格：尺寸与上限按修复包', () => {
   assert.equal(SWITCH_SPEC.trackW, 52);
@@ -35,4 +35,30 @@ test('拉伸：正负速度对称（左右拖动表现一致）', () => {
   const b = stretchFor(-0.4);
   assert.equal(a.sx, b.sx);
   assert.equal(a.sy, b.sy);
+});
+
+/* ---------------- 轻点拉伸（第二批 B 项）：点按也要有拉伸 ---------------- */
+
+test('轻点拉伸：起点与终点都是 1:1，中点达到上限', () => {
+  assert.equal(pulseScale(0), 1);
+  assert.equal(pulseScale(1), 1);
+  assert.ok(Math.abs(pulseScale(0.5) - SWITCH_SPEC.maxStretch) < 1e-9);
+});
+
+test('轻点拉伸：全程在 [1, 上限] 之间且前半程单调升', () => {
+  let prev = 1;
+  for (let i = 1; i <= 50; i++) {
+    const v = pulseScale(i / 100);
+    assert.ok(v >= prev - 1e-9);
+    prev = v;
+  }
+  for (let i = 0; i <= 100; i++) {
+    const v = pulseScale(i / 100);
+    assert.ok(v >= 1 && v <= SWITCH_SPEC.maxStretch + 1e-9);
+  }
+});
+
+test('轻点拉伸：越界输入被夹住', () => {
+  assert.equal(pulseScale(-1), 1);
+  assert.equal(pulseScale(2), 1);
 });

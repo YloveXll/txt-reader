@@ -49,6 +49,10 @@
   .ci { padding:11px 18px; border-bottom:1px solid var(--line); font-size:15px; }
   /* 修复包 v1 · B7：目录里标出正在读的章节 */
   .ci.cur { background:#F2F2F7; font-weight:600; display:flex; align-items:center; gap:8px; }
+  /* 第二批 A：目录行与卷头是 div+click，不是 button，:active 得单独写 */
+  .ci, .vol { transition:transform 120ms cubic-bezier(0.23,1,0.32,1), background-color 120ms; }
+  .ci:active, .vol:active { transform:scale(.97); background:#F2F2F7; }
+  body.night .ci:active, body.night .vol:active { background:#2C2C2E; }
   body.night .ci.cur { background:#2C2C2E; }
   .ci.cur::after { content:'正在读'; margin-left:auto; flex:none; font-weight:400;
     font-size:11px; line-height:1; color:#fff; background:#111; padding:3px 8px; border-radius:999px; }
@@ -187,7 +191,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.9.3</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.9.4</span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -215,7 +219,7 @@ import { displayBookName } from '../src/bookname.js';
 import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 
-const APP_VERSION = '0.9.3';
+const APP_VERSION = '0.9.4';
 
 const cfg = { fs: 19, lh: 1.8, font: 'song', theme: 'day' };
 let book = null;
