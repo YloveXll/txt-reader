@@ -8,7 +8,7 @@
 import { createDroplet } from './slider.js';
 import { createSwitch } from './switch.js';
 import { showToast } from './syncdlg.js';
-import { initGlass } from './glass.js';
+import { initGlass, refreshGlass } from './glass.js';
 
 export const PANEL = {
   topGap: 64,
@@ -122,7 +122,30 @@ export function panelCss() {
   transition:transform 120ms cubic-bezier(0.23,1,0.32,1),background-color 120ms}
 .rdpf .btns button:active{transform:scale(.97);background:rgba(120,95,50,.12)}
 @media (min-width:900px){
-  .rdpf .card{left:50%;right:auto;width:440px;margin-left:-220px}
+  .rdpf .card{left:50%;right:auto;width:560px;margin-left:-280px}
+}
+/* v0.11.2 长相类返工：面板更宽更紧、玻璃均匀、行内小字、滑杆两端图标 */
+.rdpf .card{display:flex;flex-direction:column;
+  background:rgba(252,248,240,.93);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);
+  backdrop-filter:blur(20px) saturate(170%);
+  max-height:calc(100dvh - 210px);overflow:hidden}
+.rdpf .fbody{display:flex;flex-direction:column;min-height:0;overflow:auto;
+  -webkit-overflow-scrolling:touch}
+.rdpf .ttl{margin:0 0 6px}
+.rdpf .row{padding:7px 0;align-items:flex-start}
+.rdpf .row .col{display:flex;flex-direction:column;flex:1;min-width:0;gap:3px}
+.rdpf .row .line{display:flex;align-items:center;gap:12px}
+.rdpf .row .sub{font-size:11.5px;line-height:15px;color:#7A6C55}
+.rdpf .sunrow{display:flex;align-items:center;gap:10px;padding:2px 0 4px}
+.rdpf .sunrow .ic{flex:none;display:flex;align-items:center;color:#8A7C63}
+.rdpf .sunrow .rd-drop-track{flex:1}
+.rdpf .big{font-size:34px}
+.rdpf .btns{margin-top:8px}
+@media (min-width:900px){
+  .rdpf .card{width:560px;margin-left:-280px;padding:16px 20px 18px}
+  .rdpf .row{padding:6px 0}
+  .rdpf .big{font-size:36px}
 }
 /* 亮度遮罩与护眼层（作用于整页） */
 #rd-dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:35;
@@ -147,6 +170,42 @@ export function dimOpacity(brightness) {
 }
 
 /* ---------------- 外壳 ---------------- */
+
+/** 亮度两端的小/大太阳图标（同一套线条语言） */
+export function sunIcon(size) {
+  const rays = '<path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/>';
+  return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="12" cy="12" r="4.2"/>' + rays + '</svg>';
+}
+
+/** 一行「标签 + 开关 + 下方小字说明」 */
+function switchRow(o) {
+  const doc = o.doc;
+  const row = doc.createElement('div');
+  row.className = 'row';
+  const col = doc.createElement('div');
+  col.className = 'col';
+  const line = doc.createElement('div');
+  line.className = 'line';
+  const k = doc.createElement('span');
+  k.className = 'k';
+  k.textContent = o.label;
+  const wrap = doc.createElement('span');
+  wrap.style.marginLeft = 'auto';
+  wrap.appendChild(createSwitch({ doc, on: !!o.on, onChange: o.onChange }).el);
+  line.appendChild(k);
+  line.appendChild(wrap);
+  col.appendChild(line);
+  if (o.sub) {
+    const sub = doc.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = o.sub;
+    col.appendChild(sub);
+  }
+  row.appendChild(col);
+  return row;
+}
 
 export function createPanels(opts = {}) {
   const doc = opts.doc || document;
@@ -220,7 +279,7 @@ export function createPanels(opts = {}) {
 
   /* ---------- 面板 1：亮度 ---------- */
   function openBrightness(state, handlers) {
-    openFloat('亮度', function (body) {
+    openFloat('亮度设置', function (body) {
       const head = doc.createElement('div');
       head.className = 'row';
       const k = doc.createElement('span');
@@ -232,6 +291,16 @@ export function createPanels(opts = {}) {
       head.appendChild(k);
       head.appendChild(v);
       body.appendChild(head);
+
+      // 滑杆两侧：左小太阳、右大太阳（定版原型有）
+      const sunRow = doc.createElement('div');
+      sunRow.className = 'sunrow';
+      const icL = doc.createElement('span');
+      icL.className = 'ic';
+      icL.innerHTML = sunIcon(15);
+      const icR = doc.createElement('span');
+      icR.className = 'ic';
+      icR.innerHTML = sunIcon(20);
 
       const slider = createDroplet({
         doc,
@@ -246,39 +315,30 @@ export function createPanels(opts = {}) {
         slider.el.style.pointerEvents = 'none';
         slider.el.style.opacity = '0.55';
       }
-      body.appendChild(slider.el);
+      sunRow.appendChild(icL);
+      sunRow.appendChild(slider.el);
+      sunRow.appendChild(icR);
+      body.appendChild(sunRow);
 
-      const lockRow = doc.createElement('div');
-      lockRow.className = 'row';
-      const lk = doc.createElement('span');
-      lk.className = 'k';
-      lk.textContent = '锁定亮度';
-      const lkWrap = doc.createElement('span');
-      lkWrap.style.marginLeft = 'auto';
-      lkWrap.appendChild(createSwitch({
+      body.appendChild(switchRow({
         doc,
+        label: '锁定亮度',
+        sub: '开启后锁定当前亮度，滑杆不可拖动',
         on: !!state.brightLock,
         onChange: function (on) {
           handlers.setBrightLock(on);
           slider.el.style.pointerEvents = on ? 'none' : '';
           slider.el.style.opacity = on ? '0.55' : '1';
         }
-      }).el);
-      lockRow.appendChild(lk);
-      lockRow.appendChild(lkWrap);
-      body.appendChild(lockRow);
+      }));
 
-      const eyeRow = doc.createElement('div');
-      eyeRow.className = 'row';
-      const ek = doc.createElement('span');
-      ek.className = 'k';
-      ek.textContent = '护眼暖色';
-      const eWrap = doc.createElement('span');
-      eWrap.style.marginLeft = 'auto';
-      eWrap.appendChild(createSwitch({ doc, on: !!state.eye, onChange: function (on) { handlers.setEye(on); } }).el);
-      eyeRow.appendChild(ek);
-      eyeRow.appendChild(eWrap);
-      body.appendChild(eyeRow);
+      body.appendChild(switchRow({
+        doc,
+        label: '护眼暖色',
+        sub: '给页面加一层暖色，夜里看不刺眼',
+        on: !!state.eye,
+        onChange: function (on) { handlers.setEye(on); }
+      }));
     });
   }
 
@@ -430,6 +490,10 @@ export function createPanels(opts = {}) {
       try { initGlass({ root: floatRoot }); } catch (e) {}
       floatGlassReady = true;
     }
+    // 面板尺寸/位置变了要重算折射，否则超出现有滤镜区域的部分看起来没磨砂
+    setTimeout(function () {
+      try { refreshGlass(floatRoot.querySelector('.card')); } catch (e) {}
+    }, 60);
     // 面板展开动画落定后按真实几何重画滑钮（修「重开面板圆点回零」）
     setTimeout(function () {
       const drops = floatRoot.querySelectorAll('.rd-drop-track');

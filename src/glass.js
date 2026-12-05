@@ -278,6 +278,15 @@ function applyRefraction(doc, el) {
  * 初始化玻璃：给每个 .glass 元素加装饰层、C 档互动；Chromium 上加 B 档折射。
  * @param {{doc?:Document, root?:ParentNode, chromium?:boolean, onInteract?:Function}} [opts]
  */
+/**
+ * 元素尺寸变了以后重算 B 档折射（SVG 滤镜的 filterUnits 是 userSpaceOnUse，
+ * 宽度写死会把变宽后的区域露在外面 → 那部分文字看起来「没磨砂」）。
+ */
+export function refreshGlass(el, doc) {
+  if (!el || el.dataset.rdTier !== 'B') return false;
+  try { applyRefraction(doc || document, el); return true; } catch (e) { return false; }
+}
+
 export function initGlass(opts = {}) {
   const doc = opts.doc || document;
   const root = opts.root || doc;
