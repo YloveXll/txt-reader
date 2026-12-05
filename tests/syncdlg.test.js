@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SPEC, relativeTime, isOnline, defaultDeviceName, deviceKind,
-  rubberBand, maskAlpha, shouldCloseByDrag, hintVisible, statusText
+  rubberBand, maskAlpha, shouldCloseByDrag, hintVisible, statusText,
+  DOT, sheetCss
 } from '../src/syncdlg.js';
 
 test('规格常量：与 v3.7 定稿数值一致', () => {
@@ -88,4 +89,35 @@ test('副文文案：在线/离线两套模板', () => {
   const now = 1796400000000;
   assert.equal(statusText(true, now - 13 * 60 * 1000, now), '在线 · 13 分钟前读到这里');
   assert.equal(statusText(false, now - 2 * 3600 * 1000, now), '离线 · 上次在线 2 小时前');
+});
+
+/* ---------------- 呼吸灯：颜色与离线不透明度（v3.7 §4，防回归） ---------------- */
+
+test('呼吸灯：在线/离线颜色与离线不透明度按规格', () => {
+  assert.equal(DOT.online, '#5CC471');
+  assert.equal(DOT.offline, '#DD6A5F');
+  assert.equal(DOT.offCoreOpacity, 0.6);
+  assert.equal(DOT.offGlowOpacity, 0.18);
+  assert.equal(DOT.glowBlur, 5);
+  assert.equal(DOT.coreSize, 8);
+  assert.equal(DOT.slotSize, 14);
+});
+
+test('呼吸灯：样式里真的有 .dot.off 规则（此前缺失导致离线灯不可见）', () => {
+  const css = sheetCss();
+  assert.ok(css.includes('.rdss .dot.off .core'), '缺 .dot.off .core');
+  assert.ok(css.includes('.rdss .dot.off .glow'), '缺 .dot.off .glow');
+  assert.ok(css.includes(DOT.offline), '离线色没进样式');
+  assert.ok(css.includes('opacity:' + DOT.offCoreOpacity), '离线灯体 opacity 没进样式');
+  assert.ok(css.includes('opacity:' + DOT.offGlowOpacity), '离线扩散层 opacity 没进样式');
+  assert.ok(css.includes('.rdss .dot.on .core'), '在线规则丢了');
+});
+
+test('呼吸灯：离线为静态（animation:none），在线才挂动画', () => {
+  const css = sheetCss();
+  const offBlock = css.slice(css.indexOf('.rdss .dot.off .core'));
+  assert.ok(offBlock.startsWith('.rdss .dot.off .core'), '定位失败');
+  assert.ok(/\.rdss \.dot\.off \.core\{[^}]*animation:none/.test(css), '离线灯体没关闭动画');
+  assert.ok(/\.rdss \.dot\.off \.glow\{[^}]*animation:none/.test(css), '离线扩散层没关闭动画');
+  assert.ok(/\.rdss \.dot\.on \.core\{[^}]*animation:rdss-breathe/.test(css), '在线灯体没挂呼吸动画');
 });

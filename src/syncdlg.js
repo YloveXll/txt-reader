@@ -107,6 +107,17 @@ export function statusText(online, lastSeen, now = Date.now()) {
     : '离线 · 上次在线 ' + relativeTime(lastSeen, now);
 }
 
+/** 呼吸灯颜色与离线不透明度（v3.7 §4；单测直接断言这些值，防回归） */
+export const DOT = {
+  online: '#5CC471',
+  offline: '#DD6A5F',
+  offCoreOpacity: 0.6,
+  offGlowOpacity: 0.18,
+  glowBlur: 5,
+  coreSize: 8,
+  slotSize: 14
+};
+
 /* ---------------- 图标（线性，描边 2.4 / #111） ---------------- */
 
 const ICON_PHONE = '<rect x="15" y="2" width="22" height="36" rx="5"/><line x1="22" y1="32" x2="30" y2="32"/>';
@@ -134,12 +145,9 @@ function smallIconSvg(kind, size, color, stroke) {
 
 const STYLE_ID = 'rd-sync-sheet-style-v37';
 
-function ensureStyle() {
-  if (typeof document === 'undefined') return;
-  if (document.getElementById(STYLE_ID)) return;
-  const st = document.createElement('style');
-  st.id = STYLE_ID;
-  st.textContent = `
+/** 弹窗样式文本（导出供单测断言关键规则） */
+export function sheetCss() {
+  return `
 .rdss{position:fixed;inset:0;z-index:80;display:none}
 .rdss.on{display:block}
 .rdss .mask{position:absolute;inset:0;background:rgba(20,26,20,.34);opacity:0;
@@ -197,8 +205,11 @@ function ensureStyle() {
 .rdss .dot .glow{filter:blur(5px)}
 @keyframes rdss-breathe{0%{opacity:.36}45%{opacity:1}100%{opacity:.36}}
 @keyframes rdss-glow{0%{opacity:0}45%{opacity:.4}100%{opacity:0}}
-.rdss .dot.on .core{background:#5CC471;animation:rdss-breathe ${SPEC.breatheMs}ms ease-in-out infinite}
-.rdss .dot.on .glow{background:#5CC471;animation:rdss-glow ${SPEC.breatheMs}ms ease-in-out infinite}
+.rdss .dot.on .core{background:${DOT.online};animation:rdss-breathe ${SPEC.breatheMs}ms ease-in-out infinite}
+.rdss .dot.on .glow{background:${DOT.online};animation:rdss-glow ${SPEC.breatheMs}ms ease-in-out infinite}
+/* 离线：红色静态灯（v3.7 §4 补漏——此前只有 .on 规则，离线灯完全不可见） */
+.rdss .dot.off .core{background:${DOT.offline};animation:none;opacity:${DOT.offCoreOpacity}}
+.rdss .dot.off .glow{background:${DOT.offline};animation:none;opacity:${DOT.offGlowOpacity}}
 .rdss-toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;
   background:rgba(255,255,255,.62);backdrop-filter:blur(18px) saturate(180%);
   -webkit-backdrop-filter:blur(18px) saturate(180%);
@@ -217,6 +228,15 @@ function ensureStyle() {
   .rdss .dot.on .glow{opacity:.28}
 }
 `;
+}
+
+function ensureStyle() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById(STYLE_ID)) return;
+  const st = document.createElement('style');
+  st.id = STYLE_ID;
+  st.textContent = sheetCss();
+  document.head.appendChild(st);
   document.head.appendChild(st);
 }
 
@@ -407,7 +427,8 @@ export function createSyncSheet(opts = {}) {
     mineRow.querySelector('.nm').textContent = data.me.name;
     mineRow.querySelector('.ch').textContent = ' · 第 ' + (data.me.chapter + 1) + ' 章';
     mineRow.querySelector('.sublabel').textContent = '这台设备 · 你现在停在这里';
-    mineRow.querySelector('.dot').className = 'dot ' + (online ? 'on' : 'off');
+    // 本机永远在线：对方离线时本机行不能跟着变红（v3.7 §4 裁定补正）
+    mineRow.querySelector('.dot').className = 'dot on';
 
     $('.primary').textContent = '接着读第 ' + (data.lead.chapter + 1) + ' 章';
     $('.secondary').textContent = '就停在第 ' + (data.me.chapter + 1) + ' 章';
