@@ -174,12 +174,20 @@ export function createSwitch(o = {}) {
     if (!dragging) return;
     const max = travel();
     const x = parseFloat(knob.dataset.x || String(dragging.startX));
-    const target = dragging.moved ? (x > max / 2) : !on;   // 没拖动 = 点击切换
+    const moved = dragging.moved;
+    const target = moved ? (x > max / 2) : !on;   // 没拖动 = 点击切换
     dragging = null;
     try { el.releasePointerCapture(e.pointerId); } catch (err) {}
-    setOn(target, false);      // 先按目标归位（不带动画）
-    pulse();                   // 再拉伸一下再回弹（轻点也有拉伸，Ren 第二批 B 项）
+    if (moved) {
+      /* 拖动松手：从当前位置弹簧回弹到目标（带过冲），恢复 §8 手感 */
+      setOn(target, true);
+    } else {
+      /* 轻点：先按目标归位，再拉一下再回弹（第二批 B 项） */
+      setOn(target, false);
+      pulse();
+    }
   };
+
   el.addEventListener('pointerup', endDrag);
   el.addEventListener('pointercancel', endDrag);
 
