@@ -8,6 +8,7 @@
 import { createDroplet } from './slider.js';
 import { createSwitch } from './switch.js';
 import { showToast } from './syncdlg.js';
+import { initGlass } from './glass.js';
 
 export const PANEL = {
   topGap: 64,
@@ -15,6 +16,9 @@ export const PANEL = {
   paper: '#FBF7EC',
   grabber: { w: 40, h: 4, color: 'rgba(90,70,30,.25)' },
   mask: 'rgba(20,26,20,.34)',
+  margin: 12,
+  floatWidthPx: 440,
+  floatBottom: 92,
   enterMs: 380,
   exitMs: 240,
   curve: 'cubic-bezier(.32,.72,0,1)',
@@ -89,6 +93,37 @@ export function panelCss() {
 .rdp .ch .tag{flex:none;font-size:11px;font-weight:600;color:#FFF;background:#B08D4F;
   padding:2px 7px;border-radius:999px}
 .rdp .ch .bm{flex:none;color:#B08D4F;font-size:13px}
+/* 修复：亮度/翻页/进度是「悬浮玻璃卡」，只有目录是大 sheet */
+.rdpf{position:fixed;inset:0;z-index:62;display:none}
+.rdpf.on{display:block}
+.rdpf .clicker{position:absolute;inset:0;background:transparent}
+.rdpf .card{position:absolute;left:${PANEL.margin}px;right:${PANEL.margin}px;
+  bottom:calc(env(safe-area-inset-bottom,0px) + ${PANEL.floatBottom}px);
+  border-radius:22px;padding:16px 18px 14px;box-sizing:border-box;
+  opacity:0;transform:translateY(14px) scale(.98);transform-origin:bottom center;
+  transition:opacity ${PANEL.enterMs}ms ${PANEL.curve}, transform ${PANEL.enterMs}ms ${PANEL.curve}}
+.rdpf.on .card{opacity:1;transform:translateY(0) scale(1)}
+.rdpf .ttl{font-size:15px;font-weight:700;color:#3A3226;margin:0 0 10px}
+.rdpf .row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:.5px solid rgba(120,95,50,.12)}
+.rdpf .row:last-child{border-bottom:0}
+.rdpf .row .k{font-size:14.5px;color:#3A3226;flex:none}
+.rdpf .row .v{margin-left:auto;font-size:13px;color:#6E5F49;font-variant-numeric:tabular-nums}
+.rdpf .seg{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.rdpf .seg button{padding:6px 11px;border:1px solid rgba(120,95,50,.3);background:rgba(255,255,255,.35);
+  color:#3A3226;border-radius:9px;font-size:13px;white-space:nowrap;
+  transition:transform 120ms cubic-bezier(0.23,1,0.32,1),background-color 120ms}
+.rdpf .seg button.on{background:rgba(176,141,79,.22);border-color:#B08D4F;color:#5B4420;font-weight:600}
+.rdpf .seg button:active{transform:scale(.97)}
+.rdpf .big{font-size:38px;font-weight:700;line-height:1;color:#3A3226;font-variant-numeric:tabular-nums}
+.rdpf .chap{font-size:13px;color:#6E5F49;margin-top:4px}
+.rdpf .btns{display:flex;gap:8px;margin-top:10px}
+.rdpf .btns button{flex:1;height:40px;border-radius:11px;border:1px solid rgba(120,95,50,.28);
+  background:rgba(255,255,255,.4);color:#3A3226;font-size:14px;
+  transition:transform 120ms cubic-bezier(0.23,1,0.32,1),background-color 120ms}
+.rdpf .btns button:active{transform:scale(.97);background:rgba(120,95,50,.12)}
+@media (min-width:900px){
+  .rdpf .card{left:50%;right:auto;width:440px;margin-left:-220px}
+}
 /* 亮度遮罩与护眼层（作用于整页） */
 #rd-dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:35;
   transition:opacity 160ms ease-out}
@@ -185,18 +220,18 @@ export function createPanels(opts = {}) {
 
   /* ---------- 面板 1：亮度 ---------- */
   function openBrightness(state, handlers) {
-    open('亮度', '', function (body) {
-      const sliderRow = doc.createElement('div');
-      sliderRow.className = 'row';
+    openFloat('亮度', function (body) {
+      const head = doc.createElement('div');
+      head.className = 'row';
       const k = doc.createElement('span');
       k.className = 'k';
       k.textContent = '亮度';
       const v = doc.createElement('span');
       v.className = 'v';
       v.textContent = Math.round(state.brightness * 100) + '%';
-      sliderRow.appendChild(k);
-      sliderRow.appendChild(v);
-      body.appendChild(sliderRow);
+      head.appendChild(k);
+      head.appendChild(v);
+      body.appendChild(head);
 
       const slider = createDroplet({
         doc,
@@ -206,6 +241,7 @@ export function createPanels(opts = {}) {
           handlers.setBrightness(val);
         }
       });
+      slider.el.__rdDrop = slider;
       if (state.brightLock) {
         slider.el.style.pointerEvents = 'none';
         slider.el.style.opacity = '0.55';
@@ -219,7 +255,7 @@ export function createPanels(opts = {}) {
       lk.textContent = '锁定亮度';
       const lkWrap = doc.createElement('span');
       lkWrap.style.marginLeft = 'auto';
-      const lockSwitch = createSwitch({
+      lkWrap.appendChild(createSwitch({
         doc,
         on: !!state.brightLock,
         onChange: function (on) {
@@ -227,8 +263,7 @@ export function createPanels(opts = {}) {
           slider.el.style.pointerEvents = on ? 'none' : '';
           slider.el.style.opacity = on ? '0.55' : '1';
         }
-      });
-      lkWrap.appendChild(lockSwitch.el);
+      }).el);
       lockRow.appendChild(lk);
       lockRow.appendChild(lkWrap);
       body.appendChild(lockRow);
@@ -240,12 +275,7 @@ export function createPanels(opts = {}) {
       ek.textContent = '护眼暖色';
       const eWrap = doc.createElement('span');
       eWrap.style.marginLeft = 'auto';
-      const eyeSwitch = createSwitch({
-        doc,
-        on: !!state.eye,
-        onChange: function (on) { handlers.setEye(on); }
-      });
-      eWrap.appendChild(eyeSwitch.el);
+      eWrap.appendChild(createSwitch({ doc, on: !!state.eye, onChange: function (on) { handlers.setEye(on); } }).el);
       eyeRow.appendChild(ek);
       eyeRow.appendChild(eWrap);
       body.appendChild(eyeRow);
@@ -254,7 +284,7 @@ export function createPanels(opts = {}) {
 
   /* ---------- 面板 2：翻页 ---------- */
   function openFlip(state, handlers) {
-    open('翻页', '', function (body) {
+    openFloat('翻页', function (body) {
       const modeRow = doc.createElement('div');
       modeRow.className = 'row';
       modeRow.style.alignItems = 'flex-start';
@@ -308,7 +338,7 @@ export function createPanels(opts = {}) {
 
   /* ---------- 面板 3：进度 ---------- */
   function openProgress(state, handlers) {
-    open('进度', '', function (body) {
+    openFloat('进度', function (body) {
       const big = doc.createElement('div');
       big.className = 'big';
       big.textContent = Math.round(state.progress * 100) + '%';
@@ -318,24 +348,38 @@ export function createPanels(opts = {}) {
       body.appendChild(big);
       body.appendChild(chap);
 
+      const syncText = function (v) {
+        big.textContent = Math.round(v * 100) + '%';
+        const name = handlers.chapterNameAt ? handlers.chapterNameAt(v) : '';
+        if (name) chap.textContent = name;
+      };
+
       const slider = createDroplet({
         doc,
         value: state.progress,
-        onInput: function (val) {
-          big.textContent = Math.round(val * 100) + '%';
-        },
-        onChange: function (val) { handlers.seekRatio(val); }
+        onInput: function (val) { syncText(val); },
+        onChange: function (val) {
+          handlers.seekRatio(val);
+          syncText(val);
+        }
       });
+      slider.el.__rdDrop = slider;
       body.appendChild(slider.el);
 
       const btns = doc.createElement('div');
       btns.className = 'btns';
       const prev = doc.createElement('button');
       prev.textContent = '上一章';
-      prev.addEventListener('click', function () { handlers.prevChapter(); });
+      prev.addEventListener('click', function () {
+        handlers.prevChapter();
+        setTimeout(function () { if (slider.el.__rdDrop) slider.el.__rdDrop.refresh(); }, 80);
+      });
       const next = doc.createElement('button');
       next.textContent = '下一章';
-      next.addEventListener('click', function () { handlers.nextChapter(); });
+      next.addEventListener('click', function () {
+        handlers.nextChapter();
+        setTimeout(function () { if (slider.el.__rdDrop) slider.el.__rdDrop.refresh(); }, 80);
+      });
       btns.appendChild(prev);
       btns.appendChild(next);
       body.appendChild(btns);
@@ -366,6 +410,40 @@ export function createPanels(opts = {}) {
       body.appendChild(modeRow);
     });
   }
+
+  /* ---------- 悬浮玻璃面板（亮度/翻页/进度） ---------- */
+  const floatRoot = doc.createElement('div');
+  floatRoot.className = 'rdpf';
+  floatRoot.innerHTML = '<div class="clicker"></div><div class="card rd-glass"><p class="ttl"></p><div class="fbody"></div></div>';
+  doc.body.appendChild(floatRoot);
+  const $f = (s) => floatRoot.querySelector(s);
+  let floatGlassReady = false;
+
+  function openFloat(title, build) {
+    $f('.ttl').textContent = title;
+    const body = $f('.fbody');
+    body.textContent = '';
+    build(body);
+    floatRoot.classList.add('on');
+    // 玻璃在可见后初始化（Chromium 上走 B 档折射），只做一次
+    if (!floatGlassReady) {
+      try { initGlass({ root: floatRoot }); } catch (e) {}
+      floatGlassReady = true;
+    }
+    // 面板展开动画落定后按真实几何重画滑钮（修「重开面板圆点回零」）
+    setTimeout(function () {
+      const drops = floatRoot.querySelectorAll('.rd-drop-track');
+      Array.prototype.forEach.call(drops, function (el) {
+        if (el.__rdDrop && typeof el.__rdDrop.refresh === 'function') el.__rdDrop.refresh();
+      });
+    }, PANEL.enterMs + 60);
+  }
+
+  function closeFloat() {
+    floatRoot.classList.remove('on');
+  }
+
+  $f('.clicker').addEventListener('click', closeFloat);
 
   /* ---------- 面板 4：目录 ---------- */
   function openToc(state, handlers) {
@@ -473,7 +551,8 @@ export function createPanels(opts = {}) {
   return {
     el: root,
     openBrightness, openFlip, openProgress, openToc,
-    close,
+    close: function () { close(); closeFloat(); },
+    closeFloat,
     applyDim: function (brightness) { dimEl.style.opacity = String(dimOpacity(brightness)); },
     applyEye: function (on) { eyeEl.style.display = on ? 'block' : 'none'; }
   };

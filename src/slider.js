@@ -219,6 +219,8 @@ export function createDroplet(o = {}) {
     el: track,
     get value() { return value; },
     set(v) { setValue(v, true); },
+    /** 面板展开后几何变了，按当前值重画一次（修「重开面板圆点回零」） */
+    refresh() { paint(); },
     rail, fill, ball
   };
 }

@@ -119,8 +119,19 @@ export function createReader(o) {
   let flipRaf = 0;
 
   function setBook(t, chs) { text = t; chapters = chs; }
+  ensurePaperStyle();
 
   /* ---- 版面 ---- */
+
+  function ensurePaperStyle() {
+    if (document.getElementById('rd-paper-style')) return;
+    const st = document.createElement('style');
+    st.id = 'rd-paper-style';
+    st.textContent = '.pg-paper{position:absolute;inset:0;z-index:5;pointer-events:none;' +
+      'background:var(--bg,#fff);will-change:transform,filter;' +
+      'box-shadow:0 0 0 rgba(0,0,0,0)}';
+    document.head.appendChild(st);
+  }
 
   function computeLayout() {
     const r = stage.getBoundingClientRect();
@@ -382,56 +393,98 @@ export function createReader(o) {
    *  - fade ：透明度交叉淡入
    *  - none ：瞬间切换
    */
+  /** 纸面层：翻页/淡入时铺在页框上的一层纸色，不复制文字，避免克隆整条长列 */
+  function paperLayer() {
+    let el = stage.querySelector('.pg-paper');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'pg-paper';
+      stage.appendChild(el);
+    }
+    return el;
+  }
+
+  function clearArtifacts() {
+    const paper = stage.querySelector('.pg-paper');
+    if (paper) paper.remove();
+    stage.style.perspective = '';
+    flow.style.filter = '';
+    flow.style.opacity = '1';
+    flow.style.transformOrigin = '';
+  }
+
+  const easeInOutCubic = function (x) {
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+
+  /**
+   * 把「当前页」应用到 flow 上（UI 第二批修正：四种方式必须两两可辨）。
+   *  - none ：瞬间切换
+   *  - slide：300ms 位移 + 缓动收尾，整页明显滑过
+   *  - fade ：旧画面褪成纸色 + 新页淡入（240ms 交叉）
+   *  - sim  ：只让新到的那一页翻起来——纸面层在页框内 700ms 逐帧 rotateY 42°/30°→0，
+   *           亮度 0.8→1，纸影按 sin 扫过；旧页与整条 #flow 不动
+   */
   function applyPageTransform(dx, animate) {
     if (flipRaf) { cancelAnimationFrame(flipRaf); flipRaf = 0; }
     if (!animate || flipMode === 'none') {
+      clearArtifacts();
       flow.style.transition = 'none';
       flow.style.transform = 'translateX(' + dx + 'px)';
-      flow.style.opacity = '1';
-      flow.style.filter = '';
-      stage.style.perspective = '';
       return;
     }
+
     if (flipMode === 'slide') {
-      flow.style.transition = 'transform .16s ease-out';
+      clearArtifacts();
+      flow.style.transition = 'transform 300ms cubic-bezier(.22,.61,.36,1)';
       flow.style.transform = 'translateX(' + dx + 'px)';
       return;
     }
+
     if (flipMode === 'fade') {
-      flow.style.transition = 'opacity .18s ease-out';
-      flow.style.opacity = '0';
+      clearArtifacts();
+      const paper = paperLayer();
+      paper.style.opacity = '1';
+      paper.style.transform = 'none';
+      paper.style.filter = 'none';
+      flow.style.transition = 'none';
       flow.style.transform = 'translateX(' + dx + 'px)';
-      requestAnimationFrame(function () { flow.style.opacity = '1'; });
+      flow.style.opacity = '0.15';
+      const t0 = performance.now();
+      const total = 240;
+      const step = function (now) {
+        const p2 = Math.min(1, (now - t0) / total);
+        paper.style.opacity = String(1 - p2);
+        flow.style.opacity = String(0.15 + 0.85 * p2);
+        if (p2 < 1) { flipRaf = requestAnimationFrame(step); }
+        else { flipRaf = 0; flow.style.opacity = '1'; paper.remove(); }
+      };
+      flipRaf = requestAnimationFrame(step);
       return;
     }
-    // sim：逐帧驱动
-    const startDeg = perView === 2 ? 30 : 42;
+
+    // sim：纸面层在页框内翻转
+    clearArtifacts();
+    const paper = paperLayer();
+    paper.style.opacity = '1';
+    paper.style.transformOrigin = 'left center';
     stage.style.perspective = '1400px';
     flow.style.transition = 'none';
-    flow.style.transformOrigin = 'left center';
+    flow.style.transform = 'translateX(' + dx + 'px)';
+    const startDeg = perView === 2 ? 30 : 42;
     const t0 = performance.now();
     const total = 700;
-    const easeInOutCubic = function (x) {
-      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-    };
     const step = function (now) {
-      const p = Math.min(1, (now - t0) / total);
-      const e = easeInOutCubic(p);
+      const p2 = Math.min(1, (now - t0) / total);
+      const e = easeInOutCubic(p2);
       const deg = startDeg * (1 - e);
       const bright = 0.8 + 0.2 * e;
-      const shadow = Math.sin(Math.PI * p) * 0.28;      // 正弦纸影
-      flow.style.transform = 'translateX(' + dx + 'px) rotateY(' + deg.toFixed(2) + 'deg)';
-      flow.style.filter = 'brightness(' + bright.toFixed(3) + ') drop-shadow(' +
-        (-18 * Math.sin(Math.PI * p)).toFixed(1) + 'px 0 ' + (14 * Math.sin(Math.PI * p)).toFixed(1) +
-        'px rgba(60,40,10,' + shadow.toFixed(3) + '))';
-      if (p < 1) {
-        flipRaf = requestAnimationFrame(step);
-      } else {
-        flipRaf = 0;
-        flow.style.filter = '';
-        flow.style.transform = 'translateX(' + dx + 'px)';
-        stage.style.perspective = '';
-      }
+      const s = Math.sin(Math.PI * p2);
+      paper.style.transform = 'rotateY(' + deg.toFixed(2) + 'deg)';
+      paper.style.filter = 'brightness(' + bright.toFixed(3) + ')';
+      paper.style.boxShadow = (-14 * s).toFixed(1) + 'px 0 ' + (18 * s).toFixed(1) + 'px rgba(60,40,10,' + (0.26 * s).toFixed(3) + ')';
+      if (p2 < 1) { flipRaf = requestAnimationFrame(step); }
+      else { flipRaf = 0; paper.remove(); stage.style.perspective = ''; }
     };
     flipRaf = requestAnimationFrame(step);
   }
