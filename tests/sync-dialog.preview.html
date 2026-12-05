@@ -28,6 +28,7 @@
 
 <script type="module">
   import { createSyncSheet } from '../src/syncdlg.js';
+  import { displayBookName } from '../src/bookname.js';
 
   const q = new URLSearchParams(location.search);
   const state = q.get('state') === 'offline' ? 'offline' : 'online';
@@ -36,14 +37,14 @@
 
   const data = state === 'online'
     ? {
-        bookTitle: '龙族 · 火之晨曦',
+        bookTitle: displayBookName('龙族全本（龙族I-龙族IV+龙族前传）江南.txt'),
         lead: { name: 'iPhone 17 Pro', kind: 'phone', chapter: 12, lastSeen: now - 13 * 60 * 1000, online: true },
         me: { name: 'Windows', kind: 'desktop', chapter: 9 },
         hintCount: 0,
         now
       }
     : {
-        bookTitle: '龙族 · 火之晨曦',
+        bookTitle: displayBookName('龙族全本（龙族I-龙族IV+龙族前传）江南.txt'),
         lead: { name: '蛟龙 16 Pro', kind: 'desktop', chapter: 15, lastSeen: now - 2 * 60 * 60 * 1000, online: false },
         me: { name: 'iPhone', kind: 'phone', chapter: 9 },
         hintCount: 0,
