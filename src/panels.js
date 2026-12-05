@@ -48,7 +48,7 @@ export function panelCss() {
 .rdp .head{padding:2px 20px 10px;display:flex;align-items:baseline;gap:10px}
 .rdp .head h2{margin:0;font-size:17px;font-weight:700}
 .rdp .head .sub{font-size:12px;color:#8A7C63}
-.rdp .body,.rdp .bodycustom{flex:1;min-height:0;display:flex;flex-direction:column;
+.rdp .body,.rdp .bodycustom{flex:1;min-height:0;display:flex;flex-direction:column;padding-left:34px !important;padding-right:34px !important;
   overflow:auto;padding:4px 20px calc(20px + env(safe-area-inset-bottom,0px));
   -webkit-overflow-scrolling:touch}
 .rdp .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:.5px solid rgba(120,95,50,.14)}

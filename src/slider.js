@@ -66,7 +66,7 @@ const STYLE_ID = 'rd-droplet-style-v1';
 
 export function dropletCss() {
   return `
-.rd-drop-track{position:relative;height:${DROPLET.trackH}px;display:flex;align-items:center;
+.rd-drop-track{position:relative;height:${DROPLET.trackH}px;display:flex;align-items:center;margin:2px 0 6px;
   touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .rd-drop-track .fill{position:absolute;left:0;height:3px;border-radius:2px;background:#B08D4F;
   top:50%;transform:translateY(-50%)}
@@ -87,7 +87,7 @@ export function dropletCss() {
     rgba(255,255,255,.55) 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude}
-.rd-drop::after{content:'';position:absolute;left:6px;top:5px;width:8px;height:8px;border-radius:50%;
+.rd-drop::after{content:'';position:absolute;left:7px;top:6px;width:6px;height:6px;border-radius:50%;
   background:radial-gradient(circle at 40% 40%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%)}
 `;
 }
