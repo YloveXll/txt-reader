@@ -273,6 +273,7 @@ export function createTocSide(opts = {}) {
     el: root,
     open, close, toggle, setData, render, scrollToCurrent,
     get isOpen() { return openFlag; },
+    get chapterCount() { return state.chapters ? state.chapters.length : 0; },
     get view() { return view; },
     set view(v) { view = v; render(); },
     sideWidth: () => sideWidthFor(window.innerWidth)

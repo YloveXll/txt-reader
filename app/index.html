@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.6';
+const APP_VERSION = '0.13.7';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -329,6 +329,10 @@ function syncToolbar() {
     progress: bookProgress(),
     progressText: progressText()
   });
+  // 侧栏兜底：开着但仍是 0 章、且书已就绪时立刻补数据（任何一次工具栏刷新都会触发）
+  if (tocSide && tocSide.isOpen && book && book.chapters && book.chapters.length && tocSide.chapterCount === 0) {
+    tocSide.setData(tocSideData());
+  }
   const foot = document.getElementById('rdFoot');
   if (foot) {
     const txt = progressText();
@@ -419,6 +423,31 @@ let tocSide = null;
 
 function isWide() { return window.innerWidth >= TOCSIDE.breakpoint; }
 
+/** book 就绪 / 变化后，把最新数据喂给侧栏（目录开着就地刷出章节，未开则下次打开即为最新） */
+function refreshTocSide() {
+  if (!tocSide) return;
+  tocSide.setData(tocSideData());
+}
+
+let tocSelfHeal = 0;
+/** 侧栏自愈：打开后若还没有章节数据，就每 400ms 试一次（最多 12 次），book 一到立刻刷出 */
+function startTocSelfHeal() {
+  if (tocSelfHeal) { clearInterval(tocSelfHeal); tocSelfHeal = 0; }
+  let tries = 0;
+  tocSelfHeal = setInterval(function () {
+    tries++;
+    if (!tocSide || !tocSide.isOpen) { clearInterval(tocSelfHeal); tocSelfHeal = 0; return; }
+    if (book && book.chapters && book.chapters.length) {
+      tocSide.setData(tocSideData());
+      clearInterval(tocSelfHeal);
+      tocSelfHeal = 0;
+    } else if (tries > 12) {
+      clearInterval(tocSelfHeal);
+      tocSelfHeal = 0;
+    }
+  }, 400);
+}
+
 function tocSideData() {
   return {
     chapters: book && book.chapters ? book.chapters : [],
@@ -438,7 +467,7 @@ function setTocOpen(open) {
   if (open === tocSide.isOpen) { if (open) tocSide.setData(tocSideData()); return; }
   view.style.transition = "opacity " + TOCSIDE.contentFadeMs + "ms ease-out";
   view.style.opacity = "0.15";
-  if (open) { tocSide.setData(tocSideData()); tocSide.open(); } else { tocSide.close(); }
+  if (open) { tocSide.setData(tocSideData()); tocSide.open(); startTocSelfHeal(); } else { tocSide.close(); }
   cfg.tocOpen = open;
   persistCfg();
   // 重排紧跟宽度变化（不跟 0.52s 的栏宽动画，否则会按动画中间宽度分栏、导致右侧被裁）
@@ -550,6 +579,21 @@ function applyMargins() {
   if (book) scheduleReflow();
 }
 
+/** 密度三档 → 间距/内边距/行高（启动与设置变更共用同一套映射） */
+function applyDensity(v) {
+  const mode = v || cfg.density || "standard";
+  const gap = mode === "compact" ? 6 : mode === "loose" ? 16 : 10;
+  const pad = mode === "compact" ? 8 : mode === "loose" ? 16 : 12;
+  const lh = mode === "compact" ? 1.35 : mode === "loose" ? 1.65 : 1.5;
+  document.body.classList.toggle("ui-compact", mode === "compact");
+  document.body.classList.toggle("ui-loose", mode === "loose");
+  document.documentElement.style.setProperty("--uidgap", gap + "px");
+  document.documentElement.style.setProperty("--uidpad", pad + "px");
+  document.documentElement.style.setProperty("--uidlh", String(lh));
+  cfg.densityGap = gap;   // 与滑杆读数一致
+  return gap;
+}
+
 function settingsHandlers() {
   const handlersSelf = {};
   Object.assign(handlersSelf, {
@@ -612,16 +656,8 @@ function settingsHandlers() {
       else if (k === "showChapter") { if (toolbar && toolbar.setShowChapter) toolbar.setShowChapter(v); syncToolbar(); }
       else if (k === "keepAwake") { wakeWanted = !!v; setWakeLabel(wakeWanted ? "已开启" : "未开启"); applyWake(); }
       else if (k === "progressMode") syncToolbar();
-      else if (k === "density") { document.body.classList.toggle("ui-compact", v === "compact"); document.body.classList.toggle("ui-loose", v === "loose"); }
+      else if (k === "density") applyDensity(v);
       else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
-      if (k === "density") {
-        const gap = v === "compact" ? 6 : v === "loose" ? 16 : 10;
-        const pad = v === "compact" ? 8 : v === "loose" ? 16 : 12;
-        const lh = v === "compact" ? 1.35 : v === "loose" ? 1.65 : 1.5;
-        document.documentElement.style.setProperty("--uidgap", gap + "px");
-        document.documentElement.style.setProperty("--uidpad", pad + "px");
-        document.documentElement.style.setProperty("--uidlh", String(lh));
-      }
       if (settingsPage && settingsPage.patch) settingsPage.patch(k, v);   // 全字段同步，重画不回退旧值
       persistCfg();
     },
@@ -1370,6 +1406,7 @@ function openBook(name, text, encoding, chapters, pos) {
   startHeartbeat();
   // 4b：打开书后拉一次远端位置（只提示、不静默跳）
   setTimeout(function () { pullOnce(); }, 1200);
+  refreshTocSide();   // 书就绪后补刷侧栏（根治 0 章竞态）
 }
 
 document.getElementById('file').addEventListener('change', function (e) {
@@ -1859,6 +1896,7 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   if (cfg.accent) document.documentElement.style.setProperty("--accent", cfg.accent);
   applyInkChoice();
   applyMargins();
+  applyDensity(cfg.density);
   if (toolbar) {
     if (toolbar.setAutoHide) toolbar.setAutoHide(cfg.autoHide !== false);
     if (toolbar.setShowChapter) toolbar.setShowChapter(cfg.showChapter !== false);
