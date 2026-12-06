@@ -21,9 +21,13 @@
 import { renderChunks, DEFAULT_OPTS } from './split.js';
 
 const FONT_STACKS = {
-  song: '"Songti SC", SimSun, "Noto Serif CJK SC", serif',
-  hei: '"PingFang SC", "Microsoft YaHei", "Heiti SC", "Noto Sans CJK SC", sans-serif',
-  kai: '"Kaiti SC", KaiTi, "STKaiti", serif'
+  song: '"Songti SC","SimSun",serif',
+  hei: '"PingFang SC","Microsoft YaHei",sans-serif',
+  kai: '"Kaiti SC","KaiTi",serif',
+  fang: '"FangSong","STFangsong",serif',
+  li: '"LiSu","STLiti",serif',
+  you: '"YouYuan","Yuanti SC",sans-serif',
+  deng: '"DengXian","PingFang SC",sans-serif'
 };
 
 export { FONT_STACKS };

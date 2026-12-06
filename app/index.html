@@ -37,7 +37,7 @@
   body.night { --bg:#121212; --fg:#c9c9c9; --dim:#6b7280; --line:#262a30; --bar:rgba(18,18,18,.92); }
   body.eye   { --bg:#C7EDCC; --fg:#1F2933; --dim:#4b5563; --line:#a8d9b0; --bar:rgba(199,237,204,.94); }
   * { box-sizing:border-box; }
-  html,body { margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); }
+  html,body { margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg); color:var(--body,var(--fg)); }
   body { font-family:var(--ff); font-size:var(--fs); line-height:var(--lh);
          touch-action:pan-y; -webkit-text-size-adjust:100%; user-select:none;
          -webkit-touch-callout:none; }
@@ -252,10 +252,10 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.13.1';
 
 const cfg = {
-  fs: 19, lh: 1.8, font: 'song', theme: 'day',
+  fs: 17, lh: 1.9, font: 'song', theme: 'day',
   // UI 第二批
   brightness: 1, eye: false, brightLock: false,
   flip: 'slide', tapTurn: true, swipeTurn: true,
@@ -407,7 +407,11 @@ function bookmarkSet() {
   return set;
 }
 
-function persistCfg() { saveConfig(cfg).catch(function () {}); }
+function persistCfg() {
+  cfg.cfgRev = Date.now();
+  try { localStorage.setItem('rd.cfg.mirror', JSON.stringify({ ts: cfg.cfgRev, cfg: cfg })); } catch (e) {}
+  saveConfig(cfg).catch(function () {});
+}
 
 let tocSide = null;
 
@@ -448,6 +452,13 @@ function setTocOpen(open) {
   }, open ? TOCSIDE.openRestoreMs : TOCSIDE.closeRestoreMs);
 }
 
+// 一切浮层内的滚轮只作用于自身，不许冒泡触发正文翻页（总案 §9）
+function containWheel(root) {
+  if (!root || root.__wheelContained) return;
+  root.__wheelContained = true;
+  root.addEventListener('wheel', function (e) { e.stopPropagation(); }, { passive: true });
+}
+
 function initTocSide() {
   if (tocSide) return;
   tocSide = createTocSide({
@@ -458,6 +469,7 @@ function initTocSide() {
       if (tocSide) tocSide.setData(tocSideData());
     }
   });
+  containWheel(tocSide.el);
 }
 
 let settingsPage = null;
@@ -494,26 +506,44 @@ function applyThemeChoice(themeId, customBg) {
   if (customBg) {
     r.setProperty("--bg", customBg);
     r.setProperty("--paper", customBg);
+  } else if (!themeId) {
+    r.setProperty("--bg", "#ffffff");
+    r.setProperty("--paper", "#FBF7EC");
+    r.setProperty("--ink", "#3B2F22");
+    r.setProperty("--body", "#4A3D2B");
   } else if (set) {
     r.setProperty("--bg", set[0]);
     r.setProperty("--paper", set[1]);
     r.setProperty("--ink", set[2]);
     r.setProperty("--body", set[3]);
-    if (!isNight) { r.setProperty("--fg", set[3]); } else { r.setProperty("--fg", set[3]); }
   }
+  applyInkChoice();   // 手动选色优先于主题正文色
 }
 
 function applyInkChoice() {
   const r = document.documentElement.style;
-  if (cfg.inkMode === "manual" && cfg.inkColor) r.setProperty("--fg", cfg.inkColor);
-  else r.removeProperty("--fg");
+  if (cfg.inkMode === "manual" && cfg.inkColor) r.setProperty("--body", cfg.inkColor);
+  else {
+    // 自动匹配：跟当前主题正文色
+    const day = { warm: "#4A3D2B", ivory: "#45413A", retro: "#57482A", sage: "#41503F",
+      cream: "#57492F", sky: "#42536A", rose: "#5C444C", oat: "#4E4B46" };
+    const night = { "n-gray": "#C9C5BC", "n-blue": "#BEC7D4", "n-warm": "#CDBFA9" };
+    const auto = night[cfg.themeId] || day[cfg.themeId];
+    if (auto) r.setProperty("--body", auto); else r.removeProperty("--body");
+  }
 }
 
 function applyMargins() {
+  const r = document.documentElement.style;
+  if (window.innerWidth < 900) {   // 手机端不套用电脑端默认边距
+    r.removeProperty("--rdpadside");
+    r.removeProperty("--rdpadvgap");
+    return;
+  }
   const s = Math.max(24, Math.min(120, Number(cfg.marginSide) || 64));
   const v = Math.max(16, Math.min(80, Number(cfg.marginVgap) || 44));
-  document.documentElement.style.setProperty("--rdpadside", s + "px");
-  document.documentElement.style.setProperty("--rdpadvgap", v + "px");
+  r.setProperty("--rdpadside", s + "px");
+  r.setProperty("--rdpadvgap", v + "px");
   if (book) { const pos = reader.position(); reader.setLayout(pos.off); }
 }
 
@@ -553,7 +583,6 @@ function settingsHandlers() {
       else if (k === "density") { document.body.classList.toggle("ui-compact", v === "compact"); document.body.classList.toggle("ui-loose", v === "loose"); }
       else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
       persistCfg();
-      if (settingsPage) settingsPage.setState(settingsState());
     },
     applyTheme: function (id, customBg) {
       cfg.themeId = id; cfg.customBg = customBg || "";
@@ -567,24 +596,29 @@ function settingsHandlers() {
     onCategory: function (id) { cfg.settingsCategory = id; persistCfg(); },
     onClose: function () { persistCfg(); },
     restoreCategory: function (cat) {
-      if (cat === "type") { cfg.fs = 19; cfg.lh = 1.8; cfg.font = "song"; cfg.marginSide = 64; cfg.marginVgap = 44; cfg.marginPreset = "medium"; cfg.column = "auto"; }
+      if (cat === "type") { cfg.fs = 17; cfg.lh = 1.9; cfg.font = "song"; cfg.marginSide = 64; cfg.marginVgap = 44; cfg.marginPreset = "medium"; cfg.column = "auto"; }
       else if (cat === "theme") { cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F"; cfg.inkMode = "auto"; cfg.inkColor = ""; cfg.uiFont = "sys"; cfg.uiSize = "m"; }
       else if (cat === "turn") { cfg.flip = "slide"; cfg.longPress = true; cfg.reduceMotion = "auto"; }
       else if (cat === "chrome") { cfg.progressMode = "page"; cfg.showClock = true; cfg.clock24 = true; cfg.showBattery = true; cfg.autoHide = true; cfg.showChapter = true; cfg.keepAwake = false; cfg.density = "standard"; cfg.densityGap = 8; }
       else { cfg.syncOn = true; }
-      applyCfg(); applyThemeChoice(cfg.themeId, cfg.customBg); applyInkChoice(); applyMargins(); persistCfg();
+      applyCfg(); applyThemeChoice(cfg.themeId || "", cfg.customBg || ""); applyInkChoice(); applyMargins();
+      document.documentElement.style.setProperty("--accent", cfg.accent);
+      document.documentElement.style.setProperty("--uifont", "-apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif");
+      persistCfg();
       if (settingsPage) settingsPage.setState(settingsState());
     },
     restoreAll: function () {
       askConfirm("全部恢复默认", "全部恢复需要二次确认；不影响书籍文件和云端进度。").then(function (ok) {
         if (!ok) return;
-        cfg.fs = 19; cfg.lh = 1.8; cfg.font = "song"; cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F";
+        cfg.fs = 17; cfg.lh = 1.9; cfg.font = "song"; cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F";
         cfg.inkMode = "auto"; cfg.inkColor = ""; cfg.uiFont = "sys"; cfg.uiSize = "m"; cfg.flip = "slide";
         cfg.longPress = true; cfg.reduceMotion = "auto"; cfg.progressMode = "page"; cfg.showClock = true;
         cfg.clock24 = true; cfg.showBattery = true; cfg.autoHide = true; cfg.showChapter = true;
         cfg.keepAwake = false; cfg.density = "standard"; cfg.densityGap = 8; cfg.marginSide = 64;
         cfg.marginVgap = 44; cfg.marginPreset = "medium"; cfg.column = "auto"; cfg.syncOn = true;
-        applyCfg(); applyThemeChoice("", ""); applyInkChoice(); applyMargins(); persistCfg();
+        applyCfg(); applyThemeChoice("", ""); applyInkChoice(); applyMargins();
+        document.documentElement.style.setProperty("--accent", cfg.accent);
+        persistCfg();
         if (settingsPage) settingsPage.setState(settingsState());
       });
     }
@@ -607,6 +641,7 @@ function openSettingsPage() {
   root.style.setProperty("--rdfs", cfg.fs + "px");
   root.style.setProperty("--rdlh", String(cfg.lh));
   settingsPage.open();
+  containWheel(settingsPage.el);
 }
 
 function openPanel(kind) {
@@ -614,6 +649,7 @@ function openPanel(kind) {
   // 打开面板时顶栏与底栏保持可见（不再 hide），期间暂停自动隐藏
   if (toolbar) { toolbar.show(); if (toolbar.hold) toolbar.hold(true); }
   if (kind === 'toc' && panels.closeFloat) panels.closeFloat();
+  if (panels && panels.el) containWheel(panels.el);
   const st = panelState();
   const h = {
     setBrightness: function (v) { cfg.brightness = v; panels.applyDim(v); persistCfg(); },
@@ -679,7 +715,12 @@ function applyCfg() {
   r.setProperty('--fs', cfg.fs + 'px');
   r.setProperty('--lh', String(cfg.lh));
   r.setProperty('--ff', FONT_STACKS[cfg.font] || FONT_STACKS.song);
-  document.body.className = cfg.theme === 'night' ? 'night' : cfg.theme === 'eye' ? 'eye' : '';
+  // 只增删主题类，不整表重写（否则会清掉自动日夜/夜间主题标记）
+  const isNightTheme = /^n-/.test(cfg.themeId || '') || cfg.theme === 'night';
+  document.body.classList.toggle('night', isNightTheme);
+  document.body.classList.toggle('eye', cfg.theme === 'eye' && !isNightTheme);
+  document.body.classList.toggle('ui-compact', cfg.density === 'compact');
+  document.body.classList.toggle('ui-loose', cfg.density === 'loose');
   // manifest 的 theme_color 跟着主题走（v3 §11）
   const tc = document.getElementById('themecolor');
   if (tc) tc.setAttribute('content', cfg.theme === 'night' ? '#121212' : cfg.theme === 'eye' ? '#C7EDCC' : '#ffffff');
@@ -1669,7 +1710,12 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
 
 (async function boot() {
   const saved = await loadConfig().catch(function () { return null; });
+  let mirror = null;
+  try { mirror = JSON.parse(localStorage.getItem('rd.cfg.mirror') || 'null'); } catch (e) {}
+  const savedRev = saved && saved.cfgRev ? saved.cfgRev : 0;
+  const mirrorRev = mirror && mirror.ts ? mirror.ts : 0;
   if (saved) Object.assign(cfg, saved);
+  if (mirror && mirrorRev > savedRev) Object.assign(cfg, mirror.cfg);
   applyCfg();
   initTocSide();
   if (cfg.themeId || cfg.customBg) applyThemeChoice(cfg.themeId, cfg.customBg);

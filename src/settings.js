@@ -214,9 +214,9 @@ function css() {
 .rdset .tpage em{display:block;height:2px;border-radius:1px;margin-top:5px;width:60%}
 .rdset .tname{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
 .rdset .dots{display:flex;gap:12px;align-items:center}
-.rdset .dot{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;
-  box-shadow:inset 0 0 0 0 var(--ink);transition:box-shadow .15s}
-.rdset .dot.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.rdset .dot{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;position:relative}
+.rdset .dot.on::after{content:'';position:absolute;inset:-5px;border-radius:50%;
+  border:2px solid var(--ink);pointer-events:none}
 .rdset .sw{position:relative;width:46px;height:28px;border-radius:999px;background:rgba(60,50,30,.18);
   border:0;cursor:pointer;flex:none;transition:background .3s}
 .rdset .sw.on{background:var(--accent)}
@@ -244,6 +244,15 @@ function css() {
 .rdset .cc input[type=color]{width:34px;height:34px;border:0;background:none;padding:0;border-radius:50%;
   overflow:hidden;cursor:pointer}
 .rdset .cc code{font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+
+@keyframes kfNone{0%,49%{opacity:1}50%,100%{opacity:.25}}
+@keyframes kfSlide{0%{transform:translateX(26px);opacity:0}18%{transform:none;opacity:1}82%{transform:none;opacity:1}100%{transform:translateX(-26px);opacity:0}}
+@keyframes kfFade{0%{opacity:0}25%{opacity:1}75%{opacity:1}100%{opacity:0}}
+@keyframes kfCurl{0%{transform:perspective(300px) rotateY(0)}55%{transform:perspective(300px) rotateY(-38deg)}100%{transform:perspective(300px) rotateY(0)}}
+.rdset .popt .pg.a-none{animation:kfNone 2.4s steps(1) infinite}
+.rdset .popt .pg.a-slide{animation:kfSlide 2.4s cubic-bezier(.32,.72,0,1) infinite}
+.rdset .popt .pg.a-fade{animation:kfFade 2.4s ease infinite}
+.rdset .popt .pg.a-curl{animation:kfCurl 2.4s cubic-bezier(.32,.72,0,1) infinite}
 .rdset.dui-compact .ni{padding:5px 10px}
 .rdset.dui-compact .content{padding:22px 36px 30px}
 .rdset.dui-loose .ni{padding:12px 10px}
@@ -251,7 +260,7 @@ function css() {
 `;
 }
 
-export function ensureSettingsCss(doc) {
+function ensureSettingsCss(doc) {
   if (doc.getElementById(STYLE_ID)) return;
   const st = doc.createElement('style');
   st.id = STYLE_ID;
@@ -472,6 +481,7 @@ export function createSettings(opts = {}) {
         sideRow.querySelector('.sv').textContent = v + 'px';
         state.marginSide = v;
         state.marginPreset = '';
+        mc.querySelectorAll('.seg button').forEach((b) => b.classList.remove('on'));
         h.set('margins', { side: v, vgap: state.marginVgap || 44, preset: '' });
       }
     }));
@@ -483,6 +493,7 @@ export function createSettings(opts = {}) {
         vgRow.querySelector('.sv').textContent = v + 'px';
         state.marginVgap = v;
         state.marginPreset = '';
+        mc.querySelectorAll('.seg button').forEach((b) => b.classList.remove('on'));
         h.set('margins', { side: state.marginSide || 64, vgap: v, preset: '' });
       }
     }));
@@ -495,9 +506,7 @@ export function createSettings(opts = {}) {
     c.type = 'button';
     const pg = el(doc, 'div', 'tpage');
     pg.style.background = t.paper;
-    const b = el(doc, 'b', '', t.name);
-    b.style.color = t.ink;
-    pg.appendChild(b);
+
     const u1 = el(doc, 'u'); u1.style.background = t.body; pg.appendChild(u1);
     const u2 = el(doc, 'u'); u2.style.background = t.body; u2.style.width = '80%'; pg.appendChild(u2);
     const em = el(doc, 'em'); em.style.background = 'var(--accent)'; pg.appendChild(em);
@@ -682,7 +691,7 @@ export function createSettings(opts = {}) {
       const b = el(doc, 'button', 'popt' + ((state.flip || 'slide') === o.id ? ' on' : ''));
       b.type = 'button';
       const demo = el(doc, 'div', 'demo');
-      const pg = el(doc, 'div', 'pg');
+      const pg = el(doc, 'div', 'pg a-' + (o.id === 'sim' ? 'curl' : o.id));
       pg.innerHTML = '<u></u><u style="width:82%"></u><u style="width:64%"></u><em></em>';
       demo.appendChild(pg);
       b.appendChild(demo);

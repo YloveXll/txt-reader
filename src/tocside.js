@@ -204,10 +204,16 @@ export function createTocSide(opts = {}) {
     });
   }
 
-  function scrollToCurrent() {
-    const cur = root.querySelector('.ch.cur');
-    if (!cur) return;
+  /** 打开即把当前章滚入可视区：分帧重试，避开 0.52s 开合动画期间的零尺寸 */
+  function scrollToCurrent(tries) {
+    const attempt = Number(tries) || 0;
     const list = $('.list');
+    const cur = root.querySelector('.ch.cur');
+    if (!cur || !list) return;
+    if (list.clientHeight < 20 || cur.offsetHeight === 0) {
+      if (attempt < 12) requestAnimationFrame(function () { scrollToCurrent(attempt + 1); });
+      return;
+    }
     const top = cur.offsetTop - list.clientHeight / 2 + cur.offsetHeight / 2;
     list.scrollTop = Math.max(0, top);
   }
