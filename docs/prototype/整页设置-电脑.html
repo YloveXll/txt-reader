@@ -1,0 +1,408 @@
+<style>
+.st2{--accent:#B08D4F;--ink:#2E2A24;--body:#4C463C;--muted:#98907E;--line:rgba(60,50,30,.09);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);max-width:880px;margin:0 auto}
+.st2 *{box-sizing:border-box}
+.st2 .stage{position:relative;height:620px;border-radius:20px;overflow:hidden;background:#EFE7D3;box-shadow:0 24px 60px rgba(60,45,15,.25)}
+.st2 .book{position:absolute;inset:0;background:#F7F2E7;padding:44px 64px;transition:background .4s,opacity .45s,filter .45s;overflow:hidden}
+.st2 .book.dim{opacity:.5;filter:blur(1.2px)}
+.st2 .book h3{font-family:Georgia,"Songti SC","SimSun",serif;font-size:21px;text-align:center;margin:0 0 6px;color:#3B2F22}
+.st2 .book .ch{text-align:center;font-size:11.5px;color:#A08C66;letter-spacing:2px;margin-bottom:22px}
+.st2 .book .cols{columns:2;column-gap:52px;font-family:Georgia,"Songti SC","SimSun",serif;font-size:15.5px;line-height:2;color:#4A3D2B;text-align:justify}
+.st2 .book .cols p{margin:0 0 12px;text-indent:2em}
+.st2 .bar{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;display:flex;gap:4px;background:rgba(255,255,255,.5);backdrop-filter:blur(14px) saturate(150%);border:1px solid rgba(255,255,255,.7);border-radius:999px;padding:6px;box-shadow:0 10px 26px rgba(90,70,30,.18);z-index:5}
+.st2 .bar button{border:0;background:transparent;padding:7px 16px;border-radius:999px;font-size:13px;color:#4A3D2B;cursor:pointer;font-family:inherit}
+.st2 .bar button:hover{background:rgba(255,255,255,.65)}
+.st2 .page{position:absolute;inset:26px 34px;background:linear-gradient(155deg,#FDFBF6,#F8F2E6);border-radius:24px;box-shadow:0 34px 90px rgba(50,38,12,.4),0 4px 18px rgba(50,38,12,.18);overflow:hidden;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:scale(.96) translateY(10px);transition:opacity .38s ease,transform .42s cubic-bezier(.32,.72,0,1);z-index:6}
+.st2 .orb{position:absolute;border-radius:50%;pointer-events:none;z-index:0}
+.st2 .orb1{width:380px;height:380px;top:-170px;right:-90px;background:radial-gradient(circle,rgba(222,186,116,.34),rgba(222,186,116,0) 68%)}
+.st2 .orb2{width:420px;height:420px;bottom:-210px;left:-120px;background:radial-gradient(circle,rgba(158,182,146,.26),rgba(158,182,146,0) 68%)}
+.st2 .orb3{width:300px;height:300px;top:38%;right:-150px;background:radial-gradient(circle,rgba(146,168,198,.16),rgba(146,168,198,0) 68%)}
+.st2 .page.open{opacity:1;pointer-events:auto;transform:none}
+.st2 .topbar{height:52px;flex:none;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);background:transparent;position:relative;z-index:1}
+.st2 .back{display:flex;align-items:center;gap:7px;border:0;background:transparent;font-size:13px;color:var(--body);cursor:pointer;font-family:inherit;padding:7px 10px;border-radius:8px}
+.st2 .back:hover{background:rgba(60,50,30,.06)}
+.st2 .tabchip{margin:0 auto;display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 16px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(80,64,30,.06)}
+.st2 .bodyrow{flex:1;display:flex;min-height:0;position:relative;z-index:1}
+.st2 .nav{width:224px;flex:none;padding:22px 14px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:rgba(247,242,231,.55)}
+.st2 .prof{display:flex;align-items:center;gap:11px;padding:2px 8px 16px}
+.st2 .ava{width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,#D8B878,#A37F3B);color:#FFF8E8;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 10px rgba(120,90,30,.28);flex:none}
+.st2 .prof b{font-size:14px;display:block}
+.st2 .prof span{font-size:11px;color:var(--muted)}
+.st2 .search{display:flex;align-items:center;gap:7px;background:rgba(60,50,30,.06);border-radius:9px;padding:7px 10px;margin:0 2px 14px}
+.st2 .search input{border:0;background:transparent;outline:0;font-size:12.5px;width:100%;font-family:inherit;color:var(--ink)}
+.st2 .search input::placeholder{color:#B4AB97}
+.st2 .nitem{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;padding:8px 10px;border-radius:9px;font-size:13.5px;color:var(--body);cursor:pointer;text-align:left;font-family:inherit;transition:background .16s}
+.st2 .nitem:hover{background:rgba(60,50,30,.05)}
+.st2 .nitem.on{background:rgba(176,141,79,.16);color:var(--ink);font-weight:600}
+.st2 .nitem .dt{width:7px;height:7px;border-radius:2.5px;background:var(--accent);opacity:.55;flex:none}
+.st2 .nitem.on .dt{opacity:1}
+.st2 .ngrp{font-size:11px;color:var(--muted);letter-spacing:.8px;margin:14px 10px 5px;font-weight:600}
+.st2 .nav .foot{margin-top:auto;font-size:11px;color:var(--muted);padding:10px 8px 0;border-top:1px solid var(--line)}
+.st2 .nores{display:none;font-size:12px;color:var(--muted);padding:8px 10px}
+.st2 .cont{flex:1;overflow-y:auto;padding:30px 44px 40px;scrollbar-width:thin;position:relative}
+.st2 .x{width:30px;height:30px;border-radius:50%;border:0;background:rgba(60,50,30,.06);color:var(--body);font-size:13px;cursor:pointer;flex:none}
+.st2 .x:hover{background:rgba(60,50,30,.12)}
+.st2 h2{font-family:Georgia,"Songti SC","SimSun",serif;font-size:24px;margin:0 0 4px;font-weight:700}
+.st2 .sub{font-size:12.5px;color:var(--muted);margin-bottom:22px}
+.st2 .pane{display:none}
+.st2 .pane.on{display:block;animation:st2in .28s cubic-bezier(.32,.72,0,1)}
+@keyframes st2in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.st2 .grp{font-size:11.5px;color:var(--muted);letter-spacing:.6px;margin:22px 0 9px;font-weight:600}
+.st2 .grp:first-of-type{margin-top:0}
+.st2 .thgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.st2 .thgrid.n3{grid-template-columns:repeat(3,1fr);max-width:75%}
+.st2 .th{border:2px solid transparent;border-radius:13px;padding:5px;cursor:pointer;background:transparent;font-family:inherit;transition:border-color .16s;text-align:center}
+.st2 .th:hover{border-color:rgba(60,50,30,.14)}
+.st2 .th.on{border-color:var(--accent)}
+.st2 .th .pg{border-radius:9px;height:74px;padding:7px 8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05);display:block;text-align:left}
+.st2 .th .pg b{display:block;font-family:Georgia,"Songti SC",serif;font-size:9.5px;margin-bottom:4px}
+.st2 .th .pg i{display:block;height:3.5px;border-radius:2px;margin-bottom:3.5px}
+.st2 .th .pg u{display:block;height:5px;border-radius:3px;margin-top:5px;text-decoration:none}
+.st2 .th span.lb{display:block;font-size:11px;color:var(--body);margin-top:5px}
+.st2 .dots{display:flex;gap:12px;align-items:center;padding:4px 2px}
+.st2 .dots button{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;position:relative;flex:none}
+.st2 .dots button.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--ink);opacity:.75}
+.st2 .card{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 14px rgba(80,64,30,.05);padding:16px 18px}
+.st2 .spec{border-radius:11px;padding:15px 19px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05);transition:background .4s}
+.st2 .spec p{font-family:Georgia,"Songti SC","SimSun",serif;margin:0;text-align:justify;transition:font-size .12s}
+.st2 .ctl{display:flex;align-items:center;gap:14px;margin-top:14px}
+.st2 .ctl label{font-size:13px;width:40px;flex:none}
+.st2 .ctl output{font-size:12px;color:var(--muted);width:50px;text-align:right;font-variant-numeric:tabular-nums}
+.st2 .trk{flex:1;height:26px;position:relative;cursor:pointer;touch-action:none}
+.st2 .trk::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;border-radius:2px;background:rgba(60,50,30,.14)}
+.st2 .trk .fill{position:absolute;left:0;top:11px;height:4px;border-radius:2px;background:var(--accent)}
+.st2 .trk .kb{position:absolute;top:13px;width:24px;height:24px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,.25) 55%),rgba(255,255,255,.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),inset 0 -3px 6px rgba(150,120,60,.25),0 4px 10px rgba(90,70,30,.3);transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+.st2 .trk.drag .kb{transform:translate(-50%,-50%) scaleX(1.3)}
+.st2 .seg{display:flex;background:rgba(60,50,30,.07);border-radius:10px;padding:3px;gap:2px}
+.st2 .seg button{flex:1;border:0;background:transparent;padding:6px 0;border-radius:8px;font-size:12.5px;color:var(--body);cursor:pointer;font-family:inherit;white-space:nowrap}
+.st2 .seg button.on{background:#fff;box-shadow:0 2px 6px rgba(80,64,30,.15);font-weight:600;color:var(--ink)}
+.st2 .frow{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.st2 .frow:last-child{border-bottom:0}
+.st2 .frow .fname{font-size:18px;width:170px;flex:none;color:var(--ink)}
+.st2 .frow .fdesc{font-size:11.5px;color:var(--muted);flex:1}
+.st2 .frow .tick{width:19px;height:19px;border-radius:50%;border:1.5px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px}
+.st2 .frow.on .tick{background:var(--accent);border-color:var(--accent)}
+.st2 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.st2 .mode{border:2px solid var(--line);border-radius:13px;padding:12px;cursor:pointer;background:#fff;font-family:inherit;text-align:left}
+.st2 .mode.on{border-color:var(--accent)}
+.st2 .mode b{font-size:13.5px;display:block;margin-bottom:3px}
+.st2 .mode span{font-size:11px;color:var(--muted);line-height:1.5;display:block}
+.st2 .srow{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.st2 .srow:last-child{border-bottom:0}
+.st2 .srow .v{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.st2 .sw{width:46px;height:28px;border-radius:999px;background:rgba(60,50,30,.18);position:relative;cursor:pointer;flex:none;transition:background .25s;border:0;padding:0;margin-left:auto}
+.st2 .sw .k{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff,rgba(255,255,255,.4) 60%),rgba(255,255,255,.9);box-shadow:0 2px 6px rgba(90,70,30,.35),inset 0 0 0 1px rgba(255,255,255,.9);transition:left .3s cubic-bezier(.34,1.4,.64,1)}
+.st2 .sw.on{background:var(--accent)}
+.st2 .sw.on .k{left:21px}
+.st2 .danger{color:#B4473F}
+.st2 .txtbtn{border:0;background:transparent;font-size:13px;cursor:pointer;font-family:inherit;padding:0}
+.st2 .hint{font-size:11.5px;color:#B4AB97;margin-top:10px;line-height:1.6}
+.st2 input[type=color]{-webkit-appearance:none;appearance:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line),0 3px 8px rgba(80,64,30,.18);padding:0;background:none;cursor:pointer;flex:none}
+.st2 input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.st2 input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.st2 .tchip{background:rgba(60,50,30,.06);border-radius:8px;padding:6px 12px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.st2 .warn{display:none;font-size:11.5px;color:#B4473F;margin-top:8px}
+.st2 .dimdots{opacity:.35;pointer-events:none;transition:opacity .2s}
+.st2.dc .nitem{padding:5px 10px}
+.st2.dc .cont{padding:22px 36px 30px}
+.st2.dr .nitem{padding:12px 10px}
+.st2.dr .cont{padding:38px 52px 48px}
+.st2 .modes2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.st2 .mode2{padding:13px 14px 12px}
+.st2 .mode2 .pv{height:66px;border-radius:10px;background:rgba(60,50,30,.05);display:flex;align-items:center;justify-content:center;margin-bottom:9px;overflow:hidden}
+.st2 .mpg{width:46px;height:54px;border-radius:4px;background:#FFFDF6;box-shadow:0 3px 8px rgba(90,70,30,.22),inset 0 0 0 1px rgba(0,0,0,.05);padding:8px 7px;position:relative;flex:none}
+.st2 .mpg i{display:block;height:3px;border-radius:2px;background:rgba(74,61,43,.45);margin-bottom:4px}
+.st2 .mpg i:nth-child(2){width:80%}.st2 .mpg i:nth-child(3){width:88%}
+.st2 .mpg u{display:block;height:4px;width:55%;border-radius:2px;background:rgba(176,141,79,.4);margin-top:5px;text-decoration:none}
+.st2 .pvNone .mpg{animation:kfNone 2.4s steps(1) infinite}
+@keyframes kfNone{0%,49%{opacity:1}50%,100%{opacity:.25}}
+.st2 .pvSlide .mpg{animation:kfSlide 2.4s cubic-bezier(.32,.72,0,1) infinite}
+@keyframes kfSlide{0%{transform:translateX(26px);opacity:0}18%{transform:none;opacity:1}82%{transform:none;opacity:1}100%{transform:translateX(-26px);opacity:0}}
+.st2 .pvFade .mpg{animation:kfFade 2.4s ease infinite}
+@keyframes kfFade{0%{opacity:0}25%{opacity:1}75%{opacity:1}100%{opacity:0}}
+.st2 .pvCurl .mpg{transform-origin:left center;animation:kfCurl 2.4s cubic-bezier(.32,.72,0,1) infinite}
+@keyframes kfCurl{0%{transform:perspective(300px) rotateY(0)}55%{transform:perspective(300px) rotateY(-38deg)}100%{transform:perspective(300px) rotateY(0)}}
+.st2.rm .pv *{animation:none!important}
+</style>
+<div class="st2" id="st2root">
+ <div class="stage">
+  <div class="book" id="st2book">
+   <h3 id="st2bookT">第一章 · 废柴也是有尊严的</h3><div class="ch">龙 族</div>
+   <div class="cols" id="st2bookCols">
+    <p>路明非坐在天台的水箱边上，腿悬在空中晃。楼下是放学的人流，吵吵嚷嚷的，像一锅煮开的粥。他把耳机塞进耳朵，音乐响起来的那一刻，世界忽然安静了。</p>
+    <p>他想起今天在教室里出的丑，脸又开始发烫。有些人天生就是主角，站在哪里都有光追着；而他这种人，连跑龙套都要排队，还总排在最后一个。</p>
+    <p>手机在口袋里震了一下。是叔叔发来的消息，问他晚上回不回家吃饭。他盯着屏幕看了很久，回了一个字：回。</p>
+    <p>风把云吹散了，夕阳把整座城市染成金色。他忽然觉得，也许平凡也没什么不好，至少平凡的人，还有大把时间可以做梦。</p>
+   </div>
+  </div>
+  <div class="bar">
+   <button>目录</button><button>亮度</button><button>翻页</button><button>进度</button><button class="gear" id="st2gear">设置</button>
+  </div>
+  <div class="page" id="st2page">
+   <div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div>
+   <div class="topbar"><button class="back" id="st2back">← 返回阅读</button><div class="tabchip">设置</div><button class="x" id="st2x">✕</button></div>
+   <div class="bodyrow">
+   <aside class="nav">
+    <div class="prof"><div class="ava">M</div><div><b>Miyazaki</b><span>读书 · 本机</span></div></div>
+    <div class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B4AB97" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="st2q" type="text" placeholder="搜索设置"></div>
+    <div id="st2nav">
+     <button class="nitem" data-p="typeset"><span class="dt"></span>阅读排版</button>
+     <button class="nitem on" data-p="theme"><span class="dt"></span>主题外观</button>
+     <button class="nitem" data-p="flip"><span class="dt"></span>翻页体验</button>
+     <div class="ngrp">显示与数据</div>
+     <button class="nitem" data-p="toolbar"><span class="dt"></span>工具栏与显示</button>
+     <button class="nitem" data-p="other"><span class="dt"></span>其他设置</button>
+     <div class="nores" id="st2nores">没有匹配的设置</div>
+    </div>
+    <div class="foot">版本 0.11.5</div>
+   </aside>
+   <div class="cont">
+    <section class="pane" id="st2-typeset">
+     <h2>阅读排版</h2><div class="sub">字怎么排，书就怎么读。</div>
+     <div class="grp">正文字体</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="frow on" data-ff="'Songti SC','SimSun',serif"><span class="fname" style="font-family:'Songti SC','SimSun',serif">宋体 · 龙族</span><span class="fdesc">经典书报体</span><span class="tick">✓</span></div>
+      <div class="frow" data-ff="'PingFang SC','Microsoft YaHei',sans-serif"><span class="fname" style="font-family:'PingFang SC','Microsoft YaHei',sans-serif">黑体 · 龙族</span><span class="fdesc">干净现代</span><span class="tick">✓</span></div>
+      <div class="frow" data-ff="'Kaiti SC','KaiTi',serif"><span class="fname" style="font-family:'Kaiti SC','KaiTi',serif">楷体 · 龙族</span><span class="fdesc">带笔锋</span><span class="tick">✓</span></div>
+      <div class="frow" data-ff="'FangSong','STFangsong',serif"><span class="fname" style="font-family:'FangSong','STFangsong',serif">仿宋 · 龙族</span><span class="fdesc">清瘦挺拔</span><span class="tick">✓</span></div>
+      <div class="frow" data-ff="'LiSu','STLiti',serif"><span class="fname" style="font-family:'LiSu','STLiti',serif">隶书 · 龙族</span><span class="fdesc">扁阔古朴</span><span class="tick">✓</span></div>
+      <div class="frow" data-ff="'YouYuan','Yuanti SC',sans-serif"><span class="fname" style="font-family:'YouYuan','Yuanti SC',sans-serif">幼圆 · 龙族</span><span class="fdesc">圆润柔和</span><span class="tick">✓</span></div>
+      <div class="frow" data-ff="'DengXian','PingFang SC',sans-serif"><span class="fname" style="font-family:'DengXian','PingFang SC',sans-serif">等线 · 龙族</span><span class="fdesc">轻盈利落</span><span class="tick">✓</span></div>
+     </div>
+     <div class="grp">样张</div>
+     <div class="card">
+      <div class="spec" data-spec style="background:#FBF7EC"><p data-specp style="font-size:16.5px;line-height:1.9;color:#4A3D2B">路明非坐在天台的水箱边上，腿悬在空中晃。楼下是放学的人流，吵吵嚷嚷的，像一锅煮开的粥。</p></div>
+      <div class="ctl"><label>字号</label><div class="trk" id="st2trkS"><div class="fill"></div><div class="kb"></div></div><output id="st2outS">17 px</output></div>
+      <div class="ctl"><label>行距</label><div class="trk" id="st2trkLH"><div class="fill"></div><div class="kb"></div></div><output id="st2outLH">1.90</output></div>
+     </div>
+     <div class="grp">版心布局</div>
+     <div class="seg" id="st2segCol"><button data-col="2" class="on">自动</button><button data-col="1">单栏</button><button data-col="2">双栏</button></div>
+     <div class="grp">阅读边距</div>
+     <div class="card">
+      <div class="seg" id="st2segMg"><button data-mg="s">小</button><button data-mg="m" class="on">中</button><button data-mg="l">大</button></div>
+      <div class="ctl"><label>左右</label><div class="trk" id="st2trkMLR"><div class="fill"></div><div class="kb"></div></div><output id="st2outMLR">64 px</output></div>
+      <div class="ctl"><label>上下</label><div class="trk" id="st2trkMTB"><div class="fill"></div><div class="kb"></div></div><output id="st2outMTB">44 px</output></div>
+     </div>
+    </section>
+    <section class="pane on" id="st2-theme">
+     <h2>主题外观</h2><div class="sub">点一张小书页，整本书跟着换。</div>
+     <div class="grp">白天</div>
+     <div class="thgrid" id="st2day">
+      <button class="th on" data-bg="#F7F2E7" data-paper="#FBF7EC" data-ink="#3B2F22" data-body="#4A3D2B"><span class="pg" style="background:#FBF7EC"><b style="color:#3B2F22">龙族</b><i style="background:rgba(74,61,43,.5)"></i><i style="background:rgba(74,61,43,.38);width:80%"></i><u style="background:rgba(176,141,79,.35)"></u></span><span class="lb">暖米色</span></button>
+      <button class="th" data-bg="#F4F1EA" data-paper="#FDFCF8" data-ink="#33302A" data-body="#45413A"><span class="pg" style="background:#FDFCF8"><b style="color:#33302A">龙族</b><i style="background:rgba(51,48,42,.5)"></i><i style="background:rgba(51,48,42,.38);width:80%"></i><u style="background:rgba(120,115,100,.3)"></u></span><span class="lb">象牙白</span></button>
+      <button class="th" data-bg="#F1E3BC" data-paper="#F6EAC6" data-ink="#4A3A20" data-body="#57482A"><span class="pg" style="background:#F6EAC6"><b style="color:#4A3A20">龙族</b><i style="background:rgba(87,72,42,.5)"></i><i style="background:rgba(87,72,42,.38);width:80%"></i><u style="background:rgba(160,125,60,.35)"></u></span><span class="lb">复古纸黄</span></button>
+      <button class="th" data-bg="#E3EBDD" data-paper="#EAF1E4" data-ink="#2F4034" data-body="#41503F"><span class="pg" style="background:#EAF1E4"><b style="color:#2F4034">龙族</b><i style="background:rgba(65,80,63,.5)"></i><i style="background:rgba(65,80,63,.38);width:80%"></i><u style="background:rgba(110,140,105,.35)"></u></span><span class="lb">淡灰绿</span></button>
+      <button class="th" data-bg="#FAF3E3" data-paper="#FDF8EC" data-ink="#453A26" data-body="#57492F"><span class="pg" style="background:#FDF8EC"><b style="color:#453A26">龙族</b><i style="background:rgba(87,73,47,.5)"></i><i style="background:rgba(87,73,47,.38);width:80%"></i><u style="background:rgba(190,160,95,.35)"></u></span><span class="lb">奶油</span></button>
+      <button class="th" data-bg="#E6EEF6" data-paper="#EFF5FB" data-ink="#2E3D4D" data-body="#42536A"><span class="pg" style="background:#EFF5FB"><b style="color:#2E3D4D">龙族</b><i style="background:rgba(66,83,106,.5)"></i><i style="background:rgba(66,83,106,.38);width:80%"></i><u style="background:rgba(110,145,180,.35)"></u></span><span class="lb">晴空蓝</span></button>
+      <button class="th" data-bg="#F6EAE7" data-paper="#FBF0ED" data-ink="#47333A" data-body="#5C444C"><span class="pg" style="background:#FBF0ED"><b style="color:#47333A">龙族</b><i style="background:rgba(92,68,76,.5)"></i><i style="background:rgba(92,68,76,.38);width:80%"></i><u style="background:rgba(190,130,130,.35)"></u></span><span class="lb">浅玫瑰</span></button>
+      <button class="th" data-bg="#ECEAE6" data-paper="#F4F2EE" data-ink="#3A3835" data-body="#4E4B46"><span class="pg" style="background:#F4F2EE"><b style="color:#3A3835">龙族</b><i style="background:rgba(78,75,70,.5)"></i><i style="background:rgba(78,75,70,.38);width:80%"></i><u style="background:rgba(140,135,125,.35)"></u></span><span class="lb">燕麦灰</span></button>
+     </div>
+     <div style="display:flex;align-items:center;gap:10px;margin-top:12px">
+      <input type="color" id="st2cust" value="#F3E9D2">
+      <span style="font-size:12.5px">自定义背景</span>
+      <span style="font-size:11.5px;color:var(--muted)">点色球，自己调一个底色</span>
+      <span id="st2custHex" style="margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">#F3E9D2</span>
+     </div>
+     <div class="grp">夜间</div>
+     <div class="thgrid n3" id="st2night">
+      <button class="th" data-bg="#26262A" data-paper="#2C2C30" data-ink="#D9D5CC" data-body="#C9C5BC"><span class="pg" style="background:#2C2C30"><b style="color:#D9D5CC">龙族</b><i style="background:rgba(217,213,204,.5)"></i><i style="background:rgba(217,213,204,.38);width:80%"></i><u style="background:rgba(217,213,204,.25)"></u></span><span class="lb">深灰</span></button>
+      <button class="th" data-bg="#232A33" data-paper="#29313C" data-ink="#D5DAE2" data-body="#BEC7D4"><span class="pg" style="background:#29313C"><b style="color:#D5DAE2">龙族</b><i style="background:rgba(213,218,226,.5)"></i><i style="background:rgba(213,218,226,.38);width:80%"></i><u style="background:rgba(213,218,226,.25)"></u></span><span class="lb">深蓝灰</span></button>
+      <button class="th" data-bg="#2A2521" data-paper="#322B26" data-ink="#E0D6C6" data-body="#CDBFA9"><span class="pg" style="background:#322B26"><b style="color:#E0D6C6">龙族</b><i style="background:rgba(224,214,198,.5)"></i><i style="background:rgba(224,214,198,.38);width:80%"></i><u style="background:rgba(224,214,198,.25)"></u></span><span class="lb">深暖灰</span></button>
+     </div>
+     <div class="grp">强调色</div>
+     <div class="dots" id="st2dots">
+      <button data-a="#B08D4F" style="background:#B08D4F" class="on" aria-label="金"></button>
+      <button data-a="#5F7161" style="background:#5F7161" aria-label="墨绿"></button>
+      <button data-a="#4A6076" style="background:#4A6076" aria-label="黛蓝"></button>
+      <button data-a="#A8543F" style="background:#A8543F" aria-label="砖红"></button>
+      <button data-a="#6E5A7E" style="background:#6E5A7E" aria-label="黛紫"></button>
+     </div>
+     <div class="grp">字体颜色</div>
+     <div class="seg" id="st2segTC" style="max-width:300px"><button class="on" data-tc="auto">自动匹配</button><button data-tc="man">手动选色</button></div>
+     <div class="dots dimdots" id="st2tdots" style="margin-top:12px">
+      <button data-c="#2E2A24" style="background:#2E2A24" class="on" aria-label="墨黑"></button>
+      <button data-c="#4A3D2B" style="background:#4A3D2B" aria-label="深褐"></button>
+      <button data-c="#33473A" style="background:#33473A" aria-label="墨绿"></button>
+      <button data-c="#2E3D52" style="background:#2E3D52" aria-label="深蓝"></button>
+      <button data-c="#A39E93" style="background:#A39E93" aria-label="浅灰"></button>
+     </div>
+     <div class="warn" id="st2tcWarn">这个颜色和当前底色对比太弱，长时间读会累——换深一点，或切回自动匹配。</div>
+     <div class="grp">自动日夜切换</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">按时间自动切换<button class="sw on" data-sw><span class="k"></span></button></div>
+      <div class="srow">白天开始<span style="margin-left:auto" class="tchip">07:00</span></div>
+      <div class="srow">夜间开始<span style="margin-left:auto" class="tchip">19:00</span></div>
+     </div>
+     <div class="hint">手动切过一次后，自动切换暂停到下一个时间点再接管。</div>
+     <div class="grp">界面字体</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="frow on" data-uif=""><span class="fname" style="font-size:15px">系统默认</span><span class="fdesc">跟随设备</span><span class="tick">✓</span></div>
+      <div class="frow" data-uif="'Microsoft YaHei','PingFang SC',sans-serif"><span class="fname" style="font-size:15px;font-family:'Microsoft YaHei','PingFang SC',sans-serif">现代黑体</span><span class="fdesc">干净利落</span><span class="tick">✓</span></div>
+      <div class="frow" data-uif="'YouYuan','Yuanti SC',sans-serif"><span class="fname" style="font-size:15px;font-family:'YouYuan','Yuanti SC',sans-serif">圆润字体</span><span class="fdesc">柔和亲切</span><span class="tick">✓</span></div>
+      <div class="frow" data-uif="'Kaiti SC','KaiTi',serif"><span class="fname" style="font-size:15px;font-family:'Kaiti SC','KaiTi',serif">优雅字体</span><span class="fdesc">带书卷气</span><span class="tick">✓</span></div>
+      <div class="frow" data-uif="'Consolas','SF Mono',monospace"><span class="fname" style="font-size:15px;font-family:Consolas,'SF Mono',monospace">等宽字体</span><span class="fdesc">数字对齐</span><span class="tick">✓</span></div>
+     </div>
+     <div class="grp">界面字号</div>
+     <div class="seg" id="st2segUI" style="max-width:300px"><button data-z="0.92">小</button><button data-z="1" class="on">中</button><button data-z="1.08">大</button></div>
+     <div class="grp">样张</div>
+     <div class="card"><div class="spec" data-spec style="background:#FBF7EC"><p data-specp style="font-size:16.5px;line-height:1.9;color:#4A3D2B">路明非坐在天台的水箱边上，腿悬在空中晃。楼下是放学的人流，吵吵嚷嚷的，像一锅煮开的粥。他把耳机塞进耳朵，音乐响起来的那一刻，世界忽然安静了。</p></div></div>
+    </section>
+    <section class="pane" id="st2-flip">
+     <h2>翻页体验</h2><div class="sub">点一张卡，就是一种翻法。</div>
+     <div class="grp">翻页方式</div>
+     <div class="modes2">
+      <button class="mode mode2"><div class="pv pvNone"><div class="mpg"><i></i><i></i><i></i><u></u></div></div><b>无动画</b><span>点一下，立刻换页，没有过渡。</span></button>
+      <button class="mode mode2 on"><div class="pv pvSlide"><div class="mpg"><i></i><i></i><i></i><u></u></div></div><b>平滑滑动</b><span>整页平移滑过，干脆利落。</span></button>
+      <button class="mode mode2"><div class="pv pvFade"><div class="mpg"><i></i><i></i><i></i><u></u></div></div><b>淡入淡出</b><span>旧页淡去，新页轻轻浮现。</span></button>
+      <button class="mode mode2"><div class="pv pvCurl"><div class="mpg"><i></i><i></i><i></i><u></u></div></div><b>仿真</b><span>像真书一样卷页。</span></button>
+     </div>
+     <div class="grp">其他</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">点击翻页<span class="v">左 30% 上一页 · 右 40% 下一页</span></div>
+      <div class="srow">长按连续翻页<button class="sw on" data-sw><span class="k"></span></button></div>
+      <div class="srow">减少动态效果<div class="seg" id="st2segRM" style="margin-left:auto;width:216px"><button class="on">跟随系统</button><button>开</button><button>关</button></div></div>
+     </div>
+    </section>
+    <section class="pane" id="st2-toolbar">
+     <h2>工具栏与显示</h2><div class="sub">书页上常驻的东西，都在这里。</div>
+     <div class="grp">页码显示</div>
+     <div class="seg" id="st2segPg"><button class="on">页码</button><button>百分比</button><button>两者</button><button>隐藏</button></div>
+     <div class="grp">时间与电量</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">显示时间<span class="v">仅工具栏出现时</span><button class="sw on" data-sw><span class="k"></span></button></div>
+      <div class="srow">时间制式<div class="seg" id="st2segTM" style="margin-left:auto;width:170px"><button>12 小时</button><button class="on">24 小时</button></div></div>
+      <div class="srow">显示电量<span class="v">读不到就不显示</span><button class="sw on" data-sw><span class="k"></span></button></div>
+     </div>
+     <div class="grp">行为</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">工具栏自动隐藏<span class="v">2.5 秒</span><button class="sw on" data-sw><span class="k"></span></button></div>
+      <div class="srow">顶栏显示章节名<button class="sw on" data-sw><span class="k"></span></button></div>
+      <div class="srow">阅读时保持屏幕常亮<button class="sw" data-sw><span class="k"></span></button></div>
+     </div>
+     <div class="grp">界面密度</div>
+     <div class="seg" id="st2segDen"><button data-d="dc">紧凑</button><button data-d="" class="on">标准</button><button data-d="dr">宽松</button></div>
+     <div class="ctl"><label style="width:56px">组件间距</label><div class="trk" id="st2trkSP"><div class="fill"></div><div class="kb"></div></div><output id="st2outSP">标准</output></div>
+    </section>
+    <section class="pane" id="st2-other">
+     <h2>其他设置</h2><div class="sub">同步、恢复与关于。</div>
+     <div class="grp">同步</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">自动同步<button class="sw on" data-sw><span class="k"></span></button></div>
+      <div class="srow">iPhone 17 Pro<span class="v">离线 · 第 42 章</span></div>
+     </div>
+     <div class="grp">恢复</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">恢复本类默认<button class="txtbtn" style="margin-left:auto">恢复</button></div>
+      <div class="srow"><span class="danger">全部恢复默认</span><button class="txtbtn danger" style="margin-left:auto">恢复</button></div>
+     </div>
+     <div class="hint">全部恢复需要二次确认；不影响书籍文件和云端进度。</div>
+     <div class="grp">关于</div>
+     <div class="card" style="padding:6px 18px">
+      <div class="srow">版本<span class="v">0.11.5</span></div>
+      <div class="srow">当前书籍<span class="v">龙族 · 117 章</span></div>
+     </div>
+    </section>
+   </div>
+   </div>
+  </div>
+ </div>
+</div>
+<script>
+(function(){
+ const root=document.getElementById('st2root'), page=document.getElementById('st2page'), book=document.getElementById('st2book');
+ document.getElementById('st2gear').addEventListener('click',()=>{ page.classList.add('open'); book.classList.add('dim'); });
+ function close(){ page.classList.remove('open'); book.classList.remove('dim'); }
+ document.getElementById('st2x').addEventListener('click',close);
+ document.getElementById('st2back').addEventListener('click',close);
+ book.addEventListener('click',()=>{ if(page.classList.contains('open')) close(); });
+ root.querySelectorAll('.nitem').forEach(b=>b.addEventListener('click',()=>{
+  root.querySelectorAll('.nitem').forEach(x=>x.classList.toggle('on',x===b));
+  root.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='st2-'+b.dataset.p));
+ }));
+ const q=document.getElementById('st2q');
+ q.addEventListener('input',()=>{ const v=q.value.trim(); let any=false;
+  root.querySelectorAll('.nitem').forEach(b=>{ const hit=!v||b.textContent.includes(v); b.style.display=hit?'':'none'; if(hit)any=true; });
+  root.querySelectorAll('.ngrp').forEach(g=>g.style.display=v?'none':'');
+  document.getElementById('st2nores').style.display=any?'none':'block';
+ });
+ function applyTheme(t){ book.style.background=t.dataset.bg;
+  book.querySelector('h3').style.color=t.dataset.ink;
+  document.getElementById('st2bookCols').style.color=t.dataset.body;
+  root.querySelectorAll('[data-spec]').forEach(s=>s.style.background=t.dataset.paper);
+  root.querySelectorAll('[data-specp]').forEach(p=>p.style.color=t.dataset.body);
+ }
+ root.querySelectorAll('#st2day .th,#st2night .th').forEach(t=>t.addEventListener('click',()=>{
+  root.querySelectorAll('#st2day .th,#st2night .th').forEach(x=>x.classList.toggle('on',x===t)); applyTheme(t);
+ }));
+ root.querySelectorAll('#st2dots button').forEach(d=>d.addEventListener('click',()=>{
+  root.querySelectorAll('#st2dots button').forEach(x=>x.classList.toggle('on',x===d));
+  root.style.setProperty('--accent',d.dataset.a);
+ }));
+ root.querySelectorAll('.frow').forEach(f=>f.addEventListener('click',()=>{
+  root.querySelectorAll('.frow').forEach(x=>x.classList.toggle('on',x===f));
+  root.querySelectorAll('[data-specp]').forEach(p=>p.style.fontFamily=f.dataset.ff);
+  document.getElementById('st2bookCols').style.fontFamily=f.dataset.ff;
+ }));
+ const specPs=root.querySelectorAll('[data-specp]');
+ function slider(id,fn){ const trk=document.getElementById(id),kb=trk.querySelector('.kb'),fl=trk.querySelector('.fill');
+  function set(r){ r=Math.max(0,Math.min(1,r)); kb.style.left=(r*100)+'%'; fl.style.width=(r*100)+'%'; fn(r); }
+  trk._set=set;
+  trk.addEventListener('pointerdown',e=>{ trk.setPointerCapture(e.pointerId); trk.classList.add('drag');
+   const move=ev=>{ const rc=trk.getBoundingClientRect(); set((ev.clientX-rc.left)/rc.width); }; move(e);
+   const up=()=>{ trk.classList.remove('drag'); trk.removeEventListener('pointermove',move); trk.removeEventListener('pointerup',up); };
+   trk.addEventListener('pointermove',move); trk.addEventListener('pointerup',up); });
+ }
+ slider('st2trkS',r=>{ const px=Math.round(12+r*16); specPs.forEach(p=>p.style.fontSize=px+'px');
+  document.getElementById('st2bookCols').style.fontSize=(px-1.5)+'px';
+  document.getElementById('st2outS').textContent=px+' px'; });
+ document.getElementById('st2trkS')._set(0.3);
+ slider('st2trkLH',r=>{ const lh=(1.5+r*1.0); specPs.forEach(p=>p.style.lineHeight=lh.toFixed(2));
+  document.getElementById('st2bookCols').style.lineHeight=(lh+0.1).toFixed(2);
+  document.getElementById('st2outLH').textContent=lh.toFixed(2); });
+ document.getElementById('st2trkLH')._set(0.4);
+ root.querySelectorAll('#st2segPg button').forEach(b=>b.addEventListener('click',()=>root.querySelectorAll('#st2segPg button').forEach(x=>x.classList.toggle('on',x===b))));
+ root.querySelectorAll('.mode').forEach(m=>m.addEventListener('click',()=>root.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x===m))));
+ root.querySelectorAll('[data-sw]').forEach(s=>s.addEventListener('click',()=>s.classList.toggle('on')));
+ function seg(id,fn){ const box=document.getElementById(id); if(!box)return;
+  box.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); fn&&fn(b); })); }
+ const bookCols=document.getElementById('st2bookCols');
+ seg('st2segCol',b=>{ bookCols.style.columns=b.dataset.col; });
+ let mgLR=64, mgTB=44;
+ function applyMg(){ book.style.padding=mgTB+'px '+mgLR+'px'; }
+ slider('st2trkMLR',r=>{ mgLR=Math.round(24+r*96); document.getElementById('st2outMLR').textContent=mgLR+' px'; applyMg(); });
+ slider('st2trkMTB',r=>{ mgTB=Math.round(16+r*64); document.getElementById('st2outMTB').textContent=mgTB+' px'; applyMg(); });
+ document.getElementById('st2trkMLR')._set((64-24)/96);
+ document.getElementById('st2trkMTB')._set((44-16)/64);
+ seg('st2segMg',b=>{ const p={s:[40,28],m:[64,44],l:[96,64]}[b.dataset.mg];
+  document.getElementById('st2trkMLR')._set((p[0]-24)/96); document.getElementById('st2trkMTB')._set((p[1]-16)/64); });
+ const cust=document.getElementById('st2cust');
+ cust.addEventListener('input',()=>{ const v=cust.value.toUpperCase();
+  document.getElementById('st2custHex').textContent=v;
+  book.style.background=v; root.querySelectorAll('[data-spec]').forEach(x=>x.style.background=v);
+  root.querySelectorAll('#st2day .th,#st2night .th').forEach(x=>x.classList.remove('on')); });
+ let curBody='#4A3D2B', tcMode='auto';
+ const _applyTheme=applyTheme;
+ applyTheme=function(t){ _applyTheme(t); curBody=t.dataset.body; if(tcMode==='auto'){ document.getElementById('st2tcWarn').style.display='none'; } };
+ function lum(hex){ const c=hex.replace('#',''); const f=i=>{ const v=parseInt(c.substr(i,2),16)/255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(0)+0.7152*f(2)+0.0722*f(4); }
+ seg('st2segTC',b=>{ tcMode=b.dataset.tc; const dots=document.getElementById('st2tdots');
+  dots.classList.toggle('dimdots',tcMode==='auto');
+  if(tcMode==='auto'){ bookCols.style.color=curBody; root.querySelectorAll('[data-specp]').forEach(p=>p.style.color=curBody); document.getElementById('st2tcWarn').style.display='none'; } });
+ root.querySelectorAll('#st2tdots button').forEach(d=>d.addEventListener('click',()=>{
+  root.querySelectorAll('#st2tdots button').forEach(x=>x.classList.toggle('on',x===d));
+  bookCols.style.color=d.dataset.c; root.querySelectorAll('[data-specp]').forEach(p=>p.style.color=d.dataset.c);
+  const L1=lum(d.dataset.c), L2=lum('#FBF7EC'); const ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+  document.getElementById('st2tcWarn').style.display=ratio<3?'block':'none'; }));
+ root.querySelectorAll('[data-uif]').forEach(f=>f.addEventListener('click',()=>{
+  root.querySelectorAll('[data-uif]').forEach(x=>x.classList.toggle('on',x===f));
+  root.style.fontFamily=f.dataset.uif||''; }));
+ seg('st2segUI',b=>{ root.querySelector('.cont').style.zoom=b.dataset.z; });
+ seg('st2segTM');
+ seg('st2segRM',b=>{ root.classList.toggle('rm',b.textContent==='开'); });
+
+
+ seg('st2segDen',b=>{ root.classList.remove('dc','dr'); if(b.dataset.d)root.classList.add(b.dataset.d); });
+ slider('st2trkSP',r=>{ const px=Math.round(4+r*10);
+  root.querySelectorAll('.nitem').forEach(n=>n.style.paddingTop=px+'px'),root.querySelectorAll('.nitem').forEach(n=>n.style.paddingBottom=px+'px');
+  document.getElementById('st2outSP').textContent=px+' px'; });
+ document.getElementById('st2trkSP')._set(0.4);
+})();
+</script>

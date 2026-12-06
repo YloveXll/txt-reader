@@ -45,7 +45,7 @@
      注意：#stage 的 padding 不参与裁剪，overflow:hidden 只裁到 padding 边，
      所以真正裁剪的是内层 #view（无内边距），否则内边距里会漏出上一页末尾的字。 */
   #stage { position:fixed; top:52px; left:0; right:0; bottom:0; overflow:hidden;
-           padding:14px 22px calc(14px + env(safe-area-inset-bottom)) 22px; }
+           padding:var(--rdpadvgap,14px) var(--rdpadside,22px) calc(var(--rdpadvgap,14px) + env(safe-area-inset-bottom)) var(--rdpadside,22px); }
   #view { position:relative; width:100%; height:100%; overflow:hidden; }
   #flow { column-fill:auto; will-change:transform; transition:transform .16s ease-out; }
   #flow p { margin:0 0 .62em; text-indent:2em; word-break:break-word; text-align:justify; }
@@ -217,7 +217,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.12.0</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.13.0</span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -247,10 +247,12 @@ import { createToolbar } from '../src/toolbar.js';
 import { initGlass } from '../src/glass.js';
 import { createPanels, toastJumped } from '../src/panels.js';
 import { createTocSide, sideWidthFor, TOCSIDE } from '../src/tocside.js';
+import { createSettings, contrastRatio } from '../src/settings.js';
 import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
+import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.12.0';
+const APP_VERSION = '0.13.0';
 
 const cfg = {
   fs: 19, lh: 1.8, font: 'song', theme: 'day',
@@ -258,7 +260,18 @@ const cfg = {
   brightness: 1, eye: false, brightLock: false,
   flip: 'slide', tapTurn: true, swipeTurn: true,
   progressMode: 'page',
-  tocOpen: false
+  tocOpen: false,
+  // 整页设置（0.13.0）
+  themeId: "", customBg: "", accent: "#B08D4F",
+  inkMode: "auto", inkColor: "",
+  autoTheme: true, dayStart: "07:00", nightStart: "19:00",
+  uiFont: "sys", uiSize: "m",
+  longPress: true, reduceMotion: "auto",
+  showClock: true, clock24: true, showBattery: true,
+  autoHide: true, showChapter: true, keepAwake: false,
+  density: "standard", densityGap: 8,
+  column: "auto", marginSide: 64, marginVgap: 44, marginPreset: "medium",
+  syncOn: true, settingsCategory: "type"
 };
 let book = null;
 let saveTimer = null;
@@ -326,7 +339,10 @@ function initToolbar() {
   if (toolbar) return;
   toolbar = createToolbar({
     onAction: function (name) {
-      if (name === 'settings') { document.getElementById('cfg').classList.add('on'); toolbar.hide(); return; }
+      if (name === 'settings') {
+        if (isWide()) { openSettingsPage(); return; }
+        document.getElementById('cfg').classList.add('on'); toolbar.hide(); return;
+      }
       if (name === 'toc' && isWide()) { setTocOpen(!(tocSide && tocSide.isOpen)); return; }
       if (name === 'bright' || name === 'turn' || name === 'progress' || name === 'toc') {
         openPanel(name === 'turn' ? 'flip' : name);
@@ -442,6 +458,155 @@ function initTocSide() {
       if (tocSide) tocSide.setData(tocSideData());
     }
   });
+}
+
+let settingsPage = null;
+
+function settingsState() {
+  return {
+    category: cfg.settingsCategory || "type",
+    font: cfg.font, fs: cfg.fs, lh: cfg.lh,
+    themeId: cfg.themeId || "", customBg: cfg.customBg || "", accent: cfg.accent,
+    inkMode: cfg.inkMode, inkColor: cfg.inkColor,
+    autoTheme: cfg.autoTheme, dayStart: cfg.dayStart, nightStart: cfg.nightStart,
+    uiFont: cfg.uiFont, uiSize: cfg.uiSize,
+    flip: cfg.flip, longPress: cfg.longPress, reduceMotion: cfg.reduceMotion,
+    progressMode: cfg.progressMode, showClock: cfg.showClock, clock24: cfg.clock24,
+    showBattery: cfg.showBattery, autoHide: cfg.autoHide, showChapter: cfg.showChapter,
+    keepAwake: cfg.keepAwake, density: cfg.density, densityGap: cfg.densityGap,
+    column: cfg.column, marginSide: cfg.marginSide, marginVgap: cfg.marginVgap,
+    marginPreset: cfg.marginPreset, syncOn: cfg.syncOn
+  };
+}
+
+function applyThemeChoice(themeId, customBg) {
+  const day = { warm: ["#F7F2E7","#FBF7EC","#3B2F22","#4A3D2B"], ivory: ["#F4F1EA","#FDFCF8","#33302A","#45413A"],
+    retro: ["#F1E3BC","#F6EAC6","#4A3A20","#57482A"], sage: ["#E3EBDD","#EAF1E4","#2F4034","#41503F"],
+    cream: ["#FAF3E3","#FDF8EC","#453A26","#57492F"], sky: ["#E6EEF6","#EFF5FB","#2E3D4D","#42536A"],
+    rose: ["#F6EAE7","#FBF0ED","#47333A","#5C444C"], oat: ["#ECEAE6","#F4F2EE","#3A3835","#4E4B46"] };
+  const night = { "n-gray": ["#26262A","#2C2C30","#D9D5CC","#C9C5BC"], "n-blue": ["#232A33","#29313C","#D5DAE2","#BEC7D4"],
+    "n-warm": ["#2A2521","#322B26","#E0D6C6","#CDBFA9"] };
+  const r = document.documentElement.style;
+  const isNight = !!night[themeId];
+  const set = day[themeId] || night[themeId];
+  document.body.classList.toggle("night", isNight);
+  document.body.classList.remove("eye");
+  if (customBg) {
+    r.setProperty("--bg", customBg);
+    r.setProperty("--paper", customBg);
+  } else if (set) {
+    r.setProperty("--bg", set[0]);
+    r.setProperty("--paper", set[1]);
+    r.setProperty("--ink", set[2]);
+    r.setProperty("--body", set[3]);
+    if (!isNight) { r.setProperty("--fg", set[3]); } else { r.setProperty("--fg", set[3]); }
+  }
+}
+
+function applyInkChoice() {
+  const r = document.documentElement.style;
+  if (cfg.inkMode === "manual" && cfg.inkColor) r.setProperty("--fg", cfg.inkColor);
+  else r.removeProperty("--fg");
+}
+
+function applyMargins() {
+  const s = Math.max(24, Math.min(120, Number(cfg.marginSide) || 64));
+  const v = Math.max(16, Math.min(80, Number(cfg.marginVgap) || 44));
+  document.documentElement.style.setProperty("--rdpadside", s + "px");
+  document.documentElement.style.setProperty("--rdpadvgap", v + "px");
+  if (book) { const pos = reader.position(); reader.setLayout(pos.off); }
+}
+
+function settingsHandlers() {
+  return {
+    slider: function (doc, o) {
+      return createDroplet({
+        doc: doc,
+        value: (o.value - o.min) / ((o.max - o.min) || 1),
+        onInput: function (ratio) {
+          let v = o.min + ratio * (o.max - o.min);
+          if (o.step && o.step >= 0.03) v = Math.round(v / o.step) * o.step;
+          else v = Math.round(v);
+          v = Math.max(o.min, Math.min(o.max, Number(v.toFixed(2))));
+          if (o.onInput) o.onInput(v);
+        }
+      }).el;
+    },
+    set: function (k, v) {
+      if (k === "margins") {
+        cfg.marginSide = v.side; cfg.marginVgap = v.vgap; cfg.marginPreset = v.preset;
+        applyMargins(); persistCfg(); return;
+      }
+      cfg[k] = v;
+      if (k === "font" || k === "fs" || k === "lh") applyCfg();
+      else if (k === "accent") document.documentElement.style.setProperty("--accent", v);
+      else if (k === "inkMode" || k === "inkColor") applyInkChoice();
+      else if (k === "uiFont") {
+        const map = { sys: "-apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif",
+          modern: "\"Microsoft YaHei\",\"PingFang SC\",sans-serif", round: "\"YouYuan\",\"Yuanti SC\",sans-serif",
+          elegant: "\"Kaiti SC\",\"KaiTi\",serif", mono: "\"Consolas\",\"SF Mono\",monospace" };
+        document.documentElement.style.setProperty("--uifont", map[v] || map.sys);
+      }
+      else if (k === "uiSize") document.documentElement.style.setProperty("--uifs", v === "s" ? "small" : v === "l" ? "large" : "medium");
+      else if (k === "flip" && reader.setFlipMode) reader.setFlipMode(v);
+      else if (k === "progressMode") syncToolbar();
+      else if (k === "density") { document.body.classList.toggle("ui-compact", v === "compact"); document.body.classList.toggle("ui-loose", v === "loose"); }
+      else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
+      persistCfg();
+      if (settingsPage) settingsPage.setState(settingsState());
+    },
+    applyTheme: function (id, customBg) {
+      cfg.themeId = id; cfg.customBg = customBg || "";
+      applyThemeChoice(id, cfg.customBg);
+      persistCfg();
+    },
+    currentPaper: function () { return getComputedStyle(document.documentElement).getPropertyValue("--paper").trim() || "#FBF7EC"; },
+    version: function () { return APP_VERSION; },
+    bookText: function () { return book ? displayBookName(book.name) + " · 共 " + (book.chapters ? book.chapters.length : 0) + " 章" : "未打开书籍"; },
+    deviceText: function () { return (syncCfg && syncCfg.code) ? ("已配对 · 本机 · 第 " + (currentChapterIdx + 1) + " 章") : "本机 · 未配对"; },
+    onCategory: function (id) { cfg.settingsCategory = id; persistCfg(); },
+    onClose: function () { persistCfg(); },
+    restoreCategory: function (cat) {
+      if (cat === "type") { cfg.fs = 19; cfg.lh = 1.8; cfg.font = "song"; cfg.marginSide = 64; cfg.marginVgap = 44; cfg.marginPreset = "medium"; cfg.column = "auto"; }
+      else if (cat === "theme") { cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F"; cfg.inkMode = "auto"; cfg.inkColor = ""; cfg.uiFont = "sys"; cfg.uiSize = "m"; }
+      else if (cat === "turn") { cfg.flip = "slide"; cfg.longPress = true; cfg.reduceMotion = "auto"; }
+      else if (cat === "chrome") { cfg.progressMode = "page"; cfg.showClock = true; cfg.clock24 = true; cfg.showBattery = true; cfg.autoHide = true; cfg.showChapter = true; cfg.keepAwake = false; cfg.density = "standard"; cfg.densityGap = 8; }
+      else { cfg.syncOn = true; }
+      applyCfg(); applyThemeChoice(cfg.themeId, cfg.customBg); applyInkChoice(); applyMargins(); persistCfg();
+      if (settingsPage) settingsPage.setState(settingsState());
+    },
+    restoreAll: function () {
+      askConfirm("全部恢复默认", "全部恢复需要二次确认；不影响书籍文件和云端进度。").then(function (ok) {
+        if (!ok) return;
+        cfg.fs = 19; cfg.lh = 1.8; cfg.font = "song"; cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F";
+        cfg.inkMode = "auto"; cfg.inkColor = ""; cfg.uiFont = "sys"; cfg.uiSize = "m"; cfg.flip = "slide";
+        cfg.longPress = true; cfg.reduceMotion = "auto"; cfg.progressMode = "page"; cfg.showClock = true;
+        cfg.clock24 = true; cfg.showBattery = true; cfg.autoHide = true; cfg.showChapter = true;
+        cfg.keepAwake = false; cfg.density = "standard"; cfg.densityGap = 8; cfg.marginSide = 64;
+        cfg.marginVgap = 44; cfg.marginPreset = "medium"; cfg.column = "auto"; cfg.syncOn = true;
+        applyCfg(); applyThemeChoice("", ""); applyInkChoice(); applyMargins(); persistCfg();
+        if (settingsPage) settingsPage.setState(settingsState());
+      });
+    }
+  };
+}
+
+function openSettingsPage() {
+  if (!settingsPage) {
+    settingsPage = createSettings({ state: settingsState(), handlers: settingsHandlers() });
+    settingsPage.el.classList.add("cat-" + (cfg.settingsCategory || "type"));
+  } else {
+    settingsPage.setState(settingsState());
+  }
+  const F = { song: '"Songti SC","SimSun",serif', hei: '"PingFang SC","Microsoft YaHei",sans-serif',
+    kai: '"Kaiti SC","KaiTi",serif', fang: '"FangSong","STFangsong",serif',
+    li: '"LiSu","STLiti",serif', you: '"YouYuan","Yuanti SC",sans-serif',
+    deng: '"DengXian","PingFang SC",sans-serif' };
+  const root = settingsPage.el;
+  root.style.setProperty("--rdfont", F[cfg.font] || F.song);
+  root.style.setProperty("--rdfs", cfg.fs + "px");
+  root.style.setProperty("--rdlh", String(cfg.lh));
+  settingsPage.open();
 }
 
 function openPanel(kind) {
@@ -1507,6 +1672,10 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   if (saved) Object.assign(cfg, saved);
   applyCfg();
   initTocSide();
+  if (cfg.themeId || cfg.customBg) applyThemeChoice(cfg.themeId, cfg.customBg);
+  if (cfg.accent) document.documentElement.style.setProperty("--accent", cfg.accent);
+  applyInkChoice();
+  applyMargins();
   if (isWide() && cfg.tocOpen) setTocOpen(true);
   panels = createPanels({
     onClose: function () { if (toolbar && toolbar.hold) toolbar.hold(false); }
