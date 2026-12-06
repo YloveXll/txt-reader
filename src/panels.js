@@ -153,7 +153,7 @@ export function panelCss() {
 `;
 }
 
-export function ensurePanelCss(doc) {
+function ensurePanelCss(doc) {
   if (doc.getElementById(STYLE_ID)) return;
   const st = doc.createElement('style');
   st.id = STYLE_ID;
@@ -170,7 +170,7 @@ export function dimOpacity(brightness) {
 /* ---------------- 外壳 ---------------- */
 
 /** 亮度两端的小/大太阳图标（同一套线条语言） */
-export function sunIcon(size) {
+function sunIcon(size) {
   const rays = '<path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/>';
   return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" ' +
     'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +

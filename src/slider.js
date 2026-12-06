@@ -107,7 +107,7 @@ export function dropletCss() {
 `;
 }
 
-export function ensureDropletCss(doc) {
+function ensureDropletCss(doc) {
   if (doc.getElementById(STYLE_ID)) return;
   const st = doc.createElement('style');
   st.id = STYLE_ID;

@@ -701,15 +701,12 @@ export function createReader(o) {
     render: render,
     setLayout: setLayout,
     refit: refit,
-    setFlipMode: setFlipMode,
-    chapterPageInfo: chapterPageInfo,
-    __diagFirst: function () { return { first: chapters[0] && chapters[0].title, n: chapters.length, cur: curIdx }; },   // 诊断用：页 → 章映射（与页码同源）
+    setFlipMode: setFlipMode,   // 诊断用：页 → 章映射（与页码同源）
     get flipMode() { return flipMode; },
     nextPage: nextPage,
     prevPage: prevPage,
     position: position,
     get chapterIndex() { return curIdx; },
-    get chapterPage() { return chapterPageInfo(); },
     get page() { return page; },
     get pageCount() { return pageCount; },
     get pagesPerView() { return perView; },

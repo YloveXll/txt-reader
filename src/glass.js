@@ -161,7 +161,7 @@ export function glassCss() {
 `;
 }
 
-export function ensureGlassStyle(doc) {
+function ensureGlassStyle(doc) {
   if (doc.getElementById(STYLE_ID)) return;
   const st = doc.createElement('style');
   st.id = STYLE_ID;
