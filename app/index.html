@@ -217,7 +217,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.13.0</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver"></span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -252,7 +252,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.1';
+const APP_VERSION = '0.13.2';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -456,7 +456,8 @@ function setTocOpen(open) {
 function containWheel(root) {
   if (!root || root.__wheelContained) return;
   root.__wheelContained = true;
-  root.addEventListener('wheel', function (e) { e.stopPropagation(); }, { passive: true });
+  // 捕获阶段就要拦住：正文的 wheel 监听挂在 window 上，冒泡阶段拦不住
+  root.addEventListener('wheel', function (e) { e.stopPropagation(); }, { capture: true, passive: true });
 }
 
 function initTocSide() {
@@ -568,7 +569,10 @@ function settingsHandlers() {
         applyMargins(); persistCfg(); return;
       }
       cfg[k] = v;
-      if (k === "font" || k === "fs" || k === "lh") applyCfg();
+      if (k === "font" || k === "fs" || k === "lh") {
+        applyCfg();
+        syncSampleVars();
+      }
       else if (k === "accent") document.documentElement.style.setProperty("--accent", v);
       else if (k === "inkMode" || k === "inkColor") applyInkChoice();
       else if (k === "uiFont") {
@@ -596,6 +600,18 @@ function settingsHandlers() {
     onCategory: function (id) { cfg.settingsCategory = id; persistCfg(); },
     onClose: function () { persistCfg(); },
     restoreCategory: function (cat) {
+      const names = { type: "阅读排版", theme: "主题外观", turn: "翻页体验", chrome: "工具栏与显示", misc: "其他设置" };
+      askConfirm({
+        title: "恢复「" + (names[cat] || "本类") + "」默认？",
+        body: "只影响这一类设置，其他分类保持不变；恢复后立即生效，不影响书籍文件与云端进度。",
+        okText: "恢复",
+        cancelText: "取消"
+      }).then(function (ok) {
+        if (!ok) return;
+        doRestoreCategory(cat);
+      });
+    },
+    doRestoreCategory: function (cat) {
       if (cat === "type") { cfg.fs = 17; cfg.lh = 1.9; cfg.font = "song"; cfg.marginSide = 64; cfg.marginVgap = 44; cfg.marginPreset = "medium"; cfg.column = "auto"; }
       else if (cat === "theme") { cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F"; cfg.inkMode = "auto"; cfg.inkColor = ""; cfg.uiFont = "sys"; cfg.uiSize = "m"; }
       else if (cat === "turn") { cfg.flip = "slide"; cfg.longPress = true; cfg.reduceMotion = "auto"; }
@@ -606,9 +622,15 @@ function settingsHandlers() {
       document.documentElement.style.setProperty("--uifont", "-apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif");
       persistCfg();
       if (settingsPage) settingsPage.setState(settingsState());
+      showToast("已恢复「" + ({ type: "阅读排版", theme: "主题外观", turn: "翻页体验", chrome: "工具栏与显示", misc: "其他设置" }[cat] || "本类") + "」的默认设置");
     },
     restoreAll: function () {
-      askConfirm("全部恢复默认", "全部恢复需要二次确认；不影响书籍文件和云端进度。").then(function (ok) {
+      askConfirm({
+        title: "全部恢复默认？",
+        body: "确认后五类设置全部回到默认，立即生效、不能撤销。不影响书籍文件、阅读进度与云端同步进度。",
+        okText: "全部恢复",
+        cancelText: "取消"
+      }).then(function (ok) {
         if (!ok) return;
         cfg.fs = 17; cfg.lh = 1.9; cfg.font = "song"; cfg.themeId = ""; cfg.customBg = ""; cfg.accent = "#B08D4F";
         cfg.inkMode = "auto"; cfg.inkColor = ""; cfg.uiFont = "sys"; cfg.uiSize = "m"; cfg.flip = "slide";
@@ -623,6 +645,18 @@ function settingsHandlers() {
       });
     }
   };
+}
+
+function syncSampleVars() {
+  if (!settingsPage) return;
+  const F = { song: '"Songti SC","SimSun",serif', hei: '"PingFang SC","Microsoft YaHei",sans-serif',
+    kai: '"Kaiti SC","KaiTi",serif', fang: '"FangSong","STFangsong",serif',
+    li: '"LiSu","STLiti",serif', you: '"YouYuan","Yuanti SC",sans-serif',
+    deng: '"DengXian","PingFang SC",sans-serif' };
+  const root = settingsPage.el;
+  root.style.setProperty("--rdfont", F[cfg.font] || F.song);
+  root.style.setProperty("--rdfs", cfg.fs + "px");
+  root.style.setProperty("--rdlh", String(cfg.lh));
 }
 
 function openSettingsPage() {
@@ -640,8 +674,15 @@ function openSettingsPage() {
   root.style.setProperty("--rdfont", F[cfg.font] || F.song);
   root.style.setProperty("--rdfs", cfg.fs + "px");
   root.style.setProperty("--rdlh", String(cfg.lh));
-  settingsPage.open();
   containWheel(settingsPage.el);
+  const el0 = settingsPage.el;
+  el0.classList.remove('on');
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      settingsPage.open();
+      syncSampleVars();
+    });
+  });
 }
 
 function openPanel(kind) {
@@ -707,6 +748,11 @@ function openPanel(kind) {
 }
 
 initToolbar();
+
+document.addEventListener('DOMContentLoaded', function () {
+  const v = document.getElementById('ver');
+  if (v) v.textContent = APP_VERSION;
+});
 
 function applyCfg() {
   // 改样式前先记住当前位置：分页引擎靠这个字符偏移回到同一句（条2）
@@ -1613,6 +1659,8 @@ window.addEventListener('keydown', function (e) {
 
 window.addEventListener('wheel', function (e) {
   if (!book) return;
+  // 浮层/侧栏/设置窗内的滚轮一律不翻页（捕获拦不住时的兜底）
+  if (e.target && e.target.closest && e.target.closest('.rdset,.rdtoc,.rdpf')) return;
   e.preventDefault();
   const now = Date.now();
   if (now - wheelAt < 260) return;
