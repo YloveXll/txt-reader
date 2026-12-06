@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.8';
+const APP_VERSION = '0.13.9';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -669,6 +669,9 @@ function settingsHandlers() {
       else if (k === "showChapter") { if (toolbar && toolbar.setShowChapter) toolbar.setShowChapter(v); syncToolbar(); }
       else if (k === "keepAwake") { wakeWanted = !!v; setWakeLabel(wakeWanted ? "已开启" : "未开启"); applyWake(); }
       else if (k === "progressMode") syncToolbar();
+      else if (k === "showClock") { if (toolbar && toolbar.setClock) toolbar.setClock(v); }
+      else if (k === "clock24") { if (toolbar && toolbar.setClock24) toolbar.setClock24(v); }
+      else if (k === "showBattery") { if (toolbar && toolbar.setBattery) toolbar.setBattery(v); }
       else if (k === "density") applyDensity(v);
       else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
       if (settingsPage && settingsPage.patch) settingsPage.patch(k, v);   // 全字段同步，重画不回退旧值
@@ -1426,12 +1429,12 @@ document.getElementById('file').addEventListener('change', function (e) {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
   const fr = new FileReader();
-  fr.onload = function () {
+  fr.onload = async function () {
     const d = decodeBuffer(fr.result);
     const text = normalizeText(d.text);
     const out = splitChapters(text);
     openBook(f.name, text, d.encoding, out.chapters, null);
-    saveBook({ name: f.name, text: text, encoding: d.encoding, chapters: out.chapters }).catch(function () {});
+    await saveBook({ name: f.name, text: text, encoding: d.encoding, chapters: out.chapters }).catch(function () {});
   };
   fr.readAsArrayBuffer(f);
 });
@@ -1911,6 +1914,9 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   applyMargins();
   applyDensity(cfg.density);
   if (toolbar) {
+    if (toolbar.setClock) toolbar.setClock(cfg.showClock !== false);
+    if (toolbar.setClock24) toolbar.setClock24(cfg.clock24 !== false);
+    if (toolbar.setBattery) toolbar.setBattery(cfg.showBattery !== false);
     if (toolbar.setAutoHide) toolbar.setAutoHide(cfg.autoHide !== false);
     if (toolbar.setShowChapter) toolbar.setShowChapter(cfg.showChapter !== false);
   }

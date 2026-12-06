@@ -85,8 +85,12 @@ export function toolbarCss() {
   margin:${TOOLBAR.progressMarks.margin};border-radius:2px;background:${TOOLBAR.track}}
 .rd-tools .prog .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;
   background:var(--accent);width:0%}
-.rd-tools .prog .pcount{position:absolute;right:0;top:-14px;font-size:11px;
-  color:#8A7C63;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd-tools .rdline{display:flex;align-items:center;gap:8px;margin:2px 2px 6px;
+  font-size:11px;color:#8A7C63;font-variant-numeric:tabular-nums;min-height:14px}
+.rd-tools .rdline .pcount{margin-left:auto}
+.rd-tools .rdline .rtime,.rd-tools .rdline .rbatt{white-space:nowrap}
+.rd-tools .rdline .rbatt{display:inline-flex;align-items:center;gap:2px}
+.rd-tools .rdline .rbatt .bolt{font-size:10px}
 .rd-tools .prog .thumb{position:absolute;top:50%;width:${TOOLBAR.thumb}px;height:${TOOLBAR.thumb}px;
   margin-left:calc(${TOOLBAR.thumb}px / -2);transform:translateY(-50%);
   border-radius:50%;background:#FFFDF6;border:1.5px solid var(--accent);
@@ -139,8 +143,10 @@ export function createToolbar(opts = {}) {
     '  </div>' +
     '</div>' +
     '<div class="bar bot rd-glass">' +
-    '  <div class="prog"><div class="fill" id="rdFill"></div><div class="thumb" id="rdThumb"></div>' +
-    '    <span class="pcount" id="rdPcount"></span></div>' +
+    '  <div class="rdline"><span class="rtime" id="rdTime"></span>' +
+    '    <span class="pcount" id="rdPcount"></span>' +
+    '    <span class="rbatt" id="rdBatt"></span></div>' +
+    '  <div class="prog"><div class="fill" id="rdFill"></div><div class="thumb" id="rdThumb"></div></div>' +
     '  <div class="items">' +
     '    <button class="item" data-act="toc">' + svg('list', TOOLBAR.iconPx) + '<span>目录</span></button>' +
     '    <button class="item" data-act="bright">' + svg('sun', TOOLBAR.iconPx) + '<span>亮度</span></button>' +
@@ -152,6 +158,51 @@ export function createToolbar(opts = {}) {
   doc.body.appendChild(wrap);
 
   const $ = (s) => wrap.querySelector(s);
+  let clockTimer = 0;
+  let clockOn = true;
+  let batteryOn = true;
+  let clock24On = true;
+  let batteryRef = null;
+
+  function paintClock() {
+    const el = $('#rdTime');
+    if (!el) return;
+    if (!clockOn) { el.textContent = ''; el.style.display = 'none'; return; }
+    el.style.display = '';
+    const d = new Date();
+    let h = d.getHours();
+    if (!clock24On) { h = h % 12 || 12; }
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    el.textContent = (clock24On ? String(h).padStart(2, '0') : String(h)) + ':' + mm;
+  }
+
+  function startClock() {
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(paintClock, 60 * 1000);
+    paintClock();
+    // 对齐到整分再开始，避免显示滞后一分钟
+    setTimeout(paintClock, (60 - new Date().getSeconds()) * 1000);
+  }
+
+  function paintBattery(info) {
+    const el = $('#rdBatt');
+    if (!el) return;
+    if (!batteryOn || !info) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = '';
+    const pct = Math.round((info.level || 0) * 100);
+    el.innerHTML = '<span class="bolt">' + (info.charging ? '⚡' : '') + '</span>' + pct + '%';
+  }
+
+  function startBattery() {
+    if (!navigator.getBattery) { paintBattery(null); return; }   // 读不到就不显示
+    navigator.getBattery().then(function (b) {
+      batteryRef = b;
+      paintBattery(b);
+      b.addEventListener('levelchange', function () { paintBattery(b); });
+      b.addEventListener('chargingchange', function () { paintBattery(b); });
+    }).catch(function () { paintBattery(null); });
+  }
+
   let hideTimer = 0;
   let autoHideOn = true;
   let showChapterOn = true;
@@ -192,6 +243,9 @@ export function createToolbar(opts = {}) {
   /** 点栏本身：不隐藏，只重置计时 */
   wrap.addEventListener('pointerdown', function () { if (visible) scheduleHide(); });
 
+  startClock();
+  startBattery();
+
   wrap.querySelectorAll('.item').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -205,6 +259,13 @@ export function createToolbar(opts = {}) {
   /**
    * @param {{title?:string, chapter?:string, progress?:number}} s
    */
+  /** 时间显示开关 */
+  function setClock(on) { clockOn = !!on; paintClock(); }
+  /** 12/24 小时制 */
+  function setClock24(on) { clock24On = !!on; paintClock(); }
+  /** 电量显示开关 */
+  function setBattery(on) { batteryOn = !!on; paintBattery(batteryRef); }
+
   /** 工具栏自动隐藏开关（关＝不自动隐藏） */
   function setAutoHide(on) {
     autoHideOn = !!on;
@@ -245,6 +306,7 @@ export function createToolbar(opts = {}) {
   return {
     el: wrap,
     show, hide, toggle, bump, set, hold, setAutoHide, setShowChapter,
+    setClock, setClock24, setBattery,
     get visible() { return visible; },
     scheduleHide
   };
