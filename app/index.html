@@ -20,10 +20,12 @@
     --accent:#B08D4F; --track:rgba(120,95,50,.22); --searchbg:rgba(120,95,50,.08);
     --tabon:rgba(176,141,79,.24); --onaccent:#FFFDF6;
   }
+  /* 夜间主题的底色/纸面/字色由「主题 id + 内联变量」决定，这里只留侧栏用的辅助色，
+     避免三套夜间主题被同一组固定值盖成一样 */
   body.night {
-    --paper:#1E2026; --ink:#DCD6C9; --body:#CFC9BB; --muted:#8E897D; --faint:#6E6A5F;
+    --muted:#8E897D; --faint:#6E6A5F;
     --row:rgba(255,255,255,.055); --rowhov:rgba(201,163,95,.16); --cur:rgba(201,163,95,.22);
-    --accent:#C9A35F; --track:rgba(255,255,255,.18); --searchbg:rgba(255,255,255,.07);
+    --track:rgba(255,255,255,.18); --searchbg:rgba(255,255,255,.07);
     --tabon:rgba(201,163,95,.26); --onaccent:#FFFDF6;
   }
   body.eye {
@@ -252,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.2';
+const APP_VERSION = '0.13.3';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -499,7 +501,7 @@ function applyThemeChoice(themeId, customBg) {
     rose: ["#F6EAE7","#FBF0ED","#47333A","#5C444C"], oat: ["#ECEAE6","#F4F2EE","#3A3835","#4E4B46"] };
   const night = { "n-gray": ["#26262A","#2C2C30","#D9D5CC","#C9C5BC"], "n-blue": ["#232A33","#29313C","#D5DAE2","#BEC7D4"],
     "n-warm": ["#2A2521","#322B26","#E0D6C6","#CDBFA9"] };
-  const r = document.documentElement.style;
+  const r = document.body.style;   // 写 body 才能压过 body.night 里的同名变量
   const isNight = !!night[themeId];
   const set = day[themeId] || night[themeId];
   document.body.classList.toggle("night", isNight);
@@ -522,7 +524,7 @@ function applyThemeChoice(themeId, customBg) {
 }
 
 function applyInkChoice() {
-  const r = document.documentElement.style;
+  const r = document.body.style;   // 写 body：压过 body.night 的变量，手动选色在任何主题下都生效
   if (cfg.inkMode === "manual" && cfg.inkColor) r.setProperty("--body", cfg.inkColor);
   else {
     // 自动匹配：跟当前主题正文色
@@ -569,9 +571,12 @@ function settingsHandlers() {
         applyMargins(); persistCfg(); return;
       }
       cfg[k] = v;
-      if (k === "font" || k === "fs" || k === "lh") {
-        applyCfg();
+      if (k === "font") { applyCfg(); syncSampleVars(); }
+      else if (k === "fs" || k === "lh") {
+        document.documentElement.style.setProperty("--fs", cfg.fs + "px");
+        document.documentElement.style.setProperty("--lh", String(cfg.lh));
         syncSampleVars();
+        scheduleReflow();      // 正文重排节流到 180ms，拖动时不每帧重新分页
       }
       else if (k === "accent") document.documentElement.style.setProperty("--accent", v);
       else if (k === "inkMode" || k === "inkColor") applyInkChoice();
@@ -621,7 +626,7 @@ function settingsHandlers() {
       document.documentElement.style.setProperty("--accent", cfg.accent);
       document.documentElement.style.setProperty("--uifont", "-apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif");
       persistCfg();
-      if (settingsPage) settingsPage.setState(settingsState());
+      if (settingsPage && settingsPage.patch) settingsPage.patch(k, v);
       showToast("已恢复「" + ({ type: "阅读排版", theme: "主题外观", turn: "翻页体验", chrome: "工具栏与显示", misc: "其他设置" }[cat] || "本类") + "」的默认设置");
     },
     restoreAll: function () {
@@ -1770,7 +1775,7 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   if (cfg.accent) document.documentElement.style.setProperty("--accent", cfg.accent);
   applyInkChoice();
   applyMargins();
-  if (isWide() && cfg.tocOpen) setTocOpen(true);
+  if (isWide() && cfg.tocOpen) { tocSide.open(false); setTocOpen(true); }
   panels = createPanels({
     onClose: function () { if (toolbar && toolbar.hold) toolbar.hold(false); }
   });

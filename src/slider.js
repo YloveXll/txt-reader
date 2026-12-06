@@ -83,7 +83,7 @@ export function dropletCss() {
   return `
 .rd-drop-track{position:relative;height:${DROPLET.trackH}px;display:flex;align-items:center;margin:2px 0 6px;
   touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
-.rd-drop-track .fill{position:absolute;left:0;height:3px;border-radius:2px;background:#B08D4F;
+.rd-drop-track .fill{position:absolute;left:0;height:3px;border-radius:2px;background:var(--accent);
   top:50%;transform:translateY(-50%)}
 .rd-drop-track .rail{position:absolute;left:0;right:0;height:3px;border-radius:2px;
   background:rgba(120,95,50,.22);top:50%;transform:translateY(-50%)}

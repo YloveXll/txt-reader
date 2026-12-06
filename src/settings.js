@@ -199,7 +199,10 @@ body.night .rdset{--sbg1:#22232A;--sbg2:#1B1C22;--scard:#2A2C33;--sline:rgba(255
   padding:6px 14px;font-size:12.5px;color:var(--body);cursor:pointer;font-family:inherit}
 .rdset .fonts{display:flex;flex-direction:column}
 .rdset .frow{display:flex;align-items:center;gap:10px;padding:10px 2px;
-  border-bottom:1px solid var(--sline);cursor:pointer}
+  border-bottom:1px solid var(--sline);cursor:pointer;border-radius:9px;transition:background-color .18s}
+.rdset .frow.on{background:rgba(176,141,79,.14)}
+.rdset .frow.on .fname{animation:pickPop .42s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pickPop{0%{transform:scale(1)}45%{transform:scale(1.06)}100%{transform:scale(1)}}
 .rdset .frow:last-child{border-bottom:0}
 .rdset .frow .fname{width:170px;flex:none;font-size:18px}
 .rdset .frow .fnote{font-size:11.5px;color:var(--muted)}
@@ -222,7 +225,7 @@ body.night .rdset{--sbg1:#22232A;--sbg2:#1B1C22;--scard:#2A2C33;--sline:rgba(255
 .rdset .dots{display:flex;gap:12px;align-items:center}
 .rdset .dot{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;position:relative}
 .rdset .dot.on::after{content:'';position:absolute;inset:-5px;border-radius:50%;
-  border:2px solid var(--ink);pointer-events:none}
+  border:2px solid var(--accent);pointer-events:none}
 .rdset .sw{position:relative;width:46px;height:28px;border-radius:999px;background:rgba(60,50,30,.18);
   border:0;cursor:pointer;flex:none;transition:background .3s}
 .rdset .sw.on{background:var(--accent)}
@@ -237,11 +240,14 @@ body.night .rdset{--sbg1:#22232A;--sbg2:#1B1C22;--scard:#2A2C33;--sline:rgba(255
 .rdset .popt.on{border-color:var(--accent);background:rgba(176,141,79,.12)}
 .rdset .popt .demo{height:66px;border-radius:10px;background:rgba(60,50,30,.05);
   display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}
-.rdset .popt .pg{width:46px;height:54px;background:#FFFDF6;border-radius:4px;
+.rdset .popt .pg{width:46px;height:54px;background:#FBF7EC;border-radius:4px;
   box-shadow:0 3px 8px rgba(90,70,30,.22);padding:8px 7px;box-sizing:border-box;
   perspective:300px;transform-style:preserve-3d}
+.rdset .popt .pg{position:relative;padding:8px 7px 12px}
 .rdset .popt .pg u{display:block;height:3px;border-radius:2px;background:rgba(60,50,30,.22);
   margin-bottom:4px;text-decoration:none}
+.rdset .popt .pg i{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-style:normal;
+  font-size:6px;color:rgba(60,50,30,.45)}
 .rdset .popt .pg em{display:block;height:2px;width:70%;background:var(--accent);border-radius:1px}
 .rdset .popt .nm{font-size:12.5px;font-weight:600;color:var(--ink)}
 .rdset .popt .ds{font-size:11px;color:var(--muted)}
@@ -255,14 +261,14 @@ body.night .rdset{--sbg1:#22232A;--sbg2:#1B1C22;--scard:#2A2C33;--sline:rgba(255
 .rdset .cc input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 .rdset .cc code{font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
 
-@keyframes kfNone{0%,49%{opacity:1}50%,100%{opacity:.25}}
-@keyframes kfSlide{0%{transform:translateX(26px);opacity:0}18%{transform:none;opacity:1}82%{transform:none;opacity:1}100%{transform:translateX(-26px);opacity:0}}
-@keyframes kfFade{0%{opacity:0}25%{opacity:1}75%{opacity:1}100%{opacity:0}}
-@keyframes kfCurl{0%{transform:perspective(300px) rotateY(0)}55%{transform:perspective(300px) rotateY(-38deg)}100%{transform:perspective(300px) rotateY(0)}}
-.rdset .popt .pg.a-none{animation:kfNone 2.4s steps(1) infinite}
-.rdset .popt .pg.a-slide{animation:kfSlide 2.4s cubic-bezier(.32,.72,0,1) infinite}
-.rdset .popt .pg.a-fade{animation:kfFade 2.4s ease infinite}
-.rdset .popt .pg.a-curl{animation:kfCurl 2.4s cubic-bezier(.32,.72,0,1) infinite}
+@keyframes kfNone{0%,49%{opacity:1;transform:none}50%,100%{opacity:.55;transform:translateX(-4px)}}
+@keyframes kfSlide{0%{transform:translateX(26px);opacity:0;box-shadow:-10px 0 14px rgba(90,70,30,.18)}22%{transform:none;opacity:1;box-shadow:0 3px 8px rgba(90,70,30,.22)}78%{transform:none;opacity:1}100%{transform:translateX(-26px);opacity:0}}
+@keyframes kfFade{0%{opacity:0;transform:translateY(3px)}28%{opacity:1;transform:none}72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(3px)}}
+@keyframes kfCurl{0%{transform:perspective(300px) rotateY(0);filter:brightness(1)}55%{transform:perspective(300px) rotateY(-38deg);filter:brightness(.82)}100%{transform:perspective(300px) rotateY(0);filter:brightness(1)}}
+.rdset .popt .pg.a-none{animation:kfNone 2.2s steps(1) infinite}
+.rdset .popt .pg.a-slide{animation:kfSlide 2.2s cubic-bezier(.32,.72,0,1) infinite}
+.rdset .popt .pg.a-fade{animation:kfFade 2.2s cubic-bezier(.32,.72,0,1) infinite}
+.rdset .popt .pg.a-curl{animation:kfCurl 2.2s cubic-bezier(.32,.72,0,1) infinite}
 .rdset.dui-compact .ni{padding:5px 10px}
 .rdset.dui-compact .content{padding:22px 36px 30px}
 .rdset.dui-loose .ni{padding:12px 10px}
@@ -428,7 +434,7 @@ export function createSettings(opts = {}) {
       nm.style.fontFamily = f.family;
       row.appendChild(nm);
       row.appendChild(el(doc, 'div', 'fnote', f.note));
-      if (state.font === f.id) row.appendChild(el(doc, 'div', 'tick', '✓'));
+      if (state.font === f.id) { row.classList.add('on'); row.appendChild(el(doc, 'div', 'tick', '✓')); }
       row.addEventListener('click', () => {
         state.font = f.id;
         h.set('font', f.id);
@@ -697,12 +703,12 @@ export function createSettings(opts = {}) {
     box.appendChild(gtitle('翻页方式'));
     const gc = card();
     const grid = el(doc, 'div', 'pcard');
-    TURN_OPTS.forEach((o) => {
+    TURN_OPTS.forEach((o, idx) => {
       const b = el(doc, 'button', 'popt' + ((state.flip || 'slide') === o.id ? ' on' : ''));
       b.type = 'button';
       const demo = el(doc, 'div', 'demo');
       const pg = el(doc, 'div', 'pg a-' + (o.id === 'sim' ? 'curl' : o.id));
-      pg.innerHTML = '<u></u><u style="width:82%"></u><u style="width:64%"></u><em></em>';
+      pg.innerHTML = '<u></u><u style="width:82%"></u><u style="width:64%"></u><em></em><i>' + (2 + idx) + '</i>';
       demo.appendChild(pg);
       b.appendChild(demo);
       b.appendChild(el(doc, 'div', 'nm', o.name));
@@ -725,7 +731,7 @@ export function createSettings(opts = {}) {
       state.reduceMotion || 'auto', (v) => {
         state.reduceMotion = v;
         h.set('reduceMotion', v);
-        renderContent(false);
+        root.classList.toggle('less-motion', v === 'on');   // 局部：只切类，不重建
       }), '开＝翻页与面板动画降级或关闭'));
     box.appendChild(oc);
   }
@@ -859,6 +865,7 @@ export function createSettings(opts = {}) {
   return {
     el: root,
     open, close, renderContent,
+    patch(k, v) { state[k] = v; },
     setState(next) { state = Object.assign({}, state, next || {}); if (openFlag) renderContent(false); },
     get isOpen() { return openFlag; },
     get category() { return current; }

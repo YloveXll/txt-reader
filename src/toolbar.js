@@ -84,12 +84,12 @@ export function toolbarCss() {
 .rd-tools .prog{position:relative;height:${TOOLBAR.progressMarks.h}px;
   margin:${TOOLBAR.progressMarks.margin};border-radius:2px;background:${TOOLBAR.track}}
 .rd-tools .prog .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;
-  background:${TOOLBAR.accent};width:0%}
+  background:var(--accent);width:0%}
 .rd-tools .prog .pcount{position:absolute;right:0;top:-14px;font-size:11px;
   color:#8A7C63;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rd-tools .prog .thumb{position:absolute;top:50%;width:${TOOLBAR.thumb}px;height:${TOOLBAR.thumb}px;
   margin-left:calc(${TOOLBAR.thumb}px / -2);transform:translateY(-50%);
-  border-radius:50%;background:#FFFDF6;border:1.5px solid ${TOOLBAR.accent};
+  border-radius:50%;background:#FFFDF6;border:1.5px solid var(--accent);
   box-shadow:0 1px 3px rgba(90,70,30,.28);left:0%}
 /* 五入口 */
 .rd-tools .items{display:flex;justify-content:space-between;align-items:flex-start}
