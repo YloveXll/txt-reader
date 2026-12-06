@@ -13,6 +13,25 @@
 <link rel="apple-touch-icon" href="../icon-180.png">
 <link rel="icon" href="../icon-180.png">
 <style>
+  /* 目录侧栏主题调色板（值取自定版原型；目录样式只引用变量） */
+  :root {
+    --paper:#FBF7EC; --ink:#3B2F22; --body:#4A3D2B; --muted:#8A795C; --faint:#A08C66;
+    --row:rgba(120,95,50,.055); --rowhov:rgba(176,141,79,.14); --cur:rgba(176,141,79,.2);
+    --accent:#B08D4F; --track:rgba(120,95,50,.22); --searchbg:rgba(120,95,50,.08);
+    --tabon:rgba(176,141,79,.24); --onaccent:#FFFDF6;
+  }
+  body.night {
+    --paper:#1E2026; --ink:#DCD6C9; --body:#CFC9BB; --muted:#8E897D; --faint:#6E6A5F;
+    --row:rgba(255,255,255,.055); --rowhov:rgba(201,163,95,.16); --cur:rgba(201,163,95,.22);
+    --accent:#C9A35F; --track:rgba(255,255,255,.18); --searchbg:rgba(255,255,255,.07);
+    --tabon:rgba(201,163,95,.26); --onaccent:#FFFDF6;
+  }
+  body.eye {
+    --paper:#E4EFDB; --ink:#2C3A28; --body:#3A4A34; --muted:#71856A; --faint:#93A789;
+    --row:rgba(70,100,60,.07); --rowhov:rgba(106,143,95,.16); --cur:rgba(106,143,95,.22);
+    --accent:#5F7F52; --track:rgba(70,100,60,.25); --searchbg:rgba(70,100,60,.09);
+    --tabon:rgba(106,143,95,.25); --onaccent:#FFFDF6;
+  }
   :root { --bg:#ffffff; --fg:#1f2933; --dim:#8b95a1; --line:#e3e8ee;
           --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; --bar:rgba(255,255,255,.92); }
   body.night { --bg:#121212; --fg:#c9c9c9; --dim:#6b7280; --line:#262a30; --bar:rgba(18,18,18,.92); }
@@ -198,7 +217,7 @@
     <section class="grp">
       <h3 class="gt">关于</h3>
       <div class="card">
-        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.11.5</span>
+        <div class="row"><span class="k">版本</span><span class="v" id="ver">0.12.0</span>
           <div class="seg" style="flex:none"><button id="btnCheckUpdate">检查更新</button></div></div>
       </div>
     </section>
@@ -227,17 +246,19 @@ import { displayBookName } from '../src/bookname.js';
 import { createToolbar } from '../src/toolbar.js';
 import { initGlass } from '../src/glass.js';
 import { createPanels, toastJumped } from '../src/panels.js';
+import { createTocSide, sideWidthFor, TOCSIDE } from '../src/tocside.js';
 import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 
-const APP_VERSION = '0.11.5';
+const APP_VERSION = '0.12.0';
 
 const cfg = {
   fs: 19, lh: 1.8, font: 'song', theme: 'day',
   // UI 第二批
   brightness: 1, eye: false, brightLock: false,
   flip: 'slide', tapTurn: true, swipeTurn: true,
-  progressMode: 'page'
+  progressMode: 'page',
+  tocOpen: false
 };
 let book = null;
 let saveTimer = null;
@@ -306,6 +327,7 @@ function initToolbar() {
   toolbar = createToolbar({
     onAction: function (name) {
       if (name === 'settings') { document.getElementById('cfg').classList.add('on'); toolbar.hide(); return; }
+      if (name === 'toc' && isWide()) { setTocOpen(!(tocSide && tocSide.isOpen)); return; }
       if (name === 'bright' || name === 'turn' || name === 'progress' || name === 'toc') {
         openPanel(name === 'turn' ? 'flip' : name);
         return;
@@ -370,6 +392,57 @@ function bookmarkSet() {
 }
 
 function persistCfg() { saveConfig(cfg).catch(function () {}); }
+
+let tocSide = null;
+
+function isWide() { return window.innerWidth >= TOCSIDE.breakpoint; }
+
+function tocSideData() {
+  return {
+    chapters: book && book.chapters ? book.chapters : [],
+    current: currentChapterIdx,
+    bookmarks: bookmarkSet(),
+    bookName: book && book.name ? displayBookName(book.name) : "",
+    author: book && book.author ? book.author : "",
+    chapterCount: book && book.chapters ? book.chapters.length : 0
+  };
+}
+
+/** 让位重排：先取「章＋偏移＋锚点」，过渡结束后按字符回到原句 */
+function setTocOpen(open) {
+  if (!isWide() || !tocSide) return;
+  const pos = book ? reader.position() : null;
+  const view = document.getElementById("view");
+  if (open === tocSide.isOpen) { if (open) tocSide.setData(tocSideData()); return; }
+  view.style.transition = "opacity " + TOCSIDE.contentFadeMs + "ms ease-out";
+  view.style.opacity = "0.15";
+  if (open) { tocSide.setData(tocSideData()); tocSide.open(); } else { tocSide.close(); }
+  cfg.tocOpen = open;
+  persistCfg();
+  // 重排紧跟宽度变化（不跟 0.52s 的栏宽动画，否则会按动画中间宽度分栏、导致右侧被裁）
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      if (book && pos) reader.setLayout(pos.off);
+      syncToolbar();
+    });
+  });
+  setTimeout(function () {
+    view.style.transition = "opacity " + TOCSIDE.contentFadeMs + "ms ease-in";
+    view.style.opacity = "1";
+  }, open ? TOCSIDE.openRestoreMs : TOCSIDE.closeRestoreMs);
+}
+
+function initTocSide() {
+  if (tocSide) return;
+  tocSide = createTocSide({
+    onJump: function (i) {
+      go(i, 0);
+      toastJumped(i);
+      syncToolbar();
+      if (tocSide) tocSide.setData(tocSideData());
+    }
+  });
+}
 
 function openPanel(kind) {
   if (!panels) return;
@@ -1433,11 +1506,27 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   const saved = await loadConfig().catch(function () { return null; });
   if (saved) Object.assign(cfg, saved);
   applyCfg();
+  initTocSide();
+  if (isWide() && cfg.tocOpen) setTocOpen(true);
   panels = createPanels({
     onClose: function () { if (toolbar && toolbar.hold) toolbar.hold(false); }
   });
   applyUiState();
   checkPersist();
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && tocSide && tocSide.isOpen) setTocOpen(false);
+  });
+  window.addEventListener("resize", function () {
+    if (!tocSide) return;
+    if (!isWide() && tocSide.isOpen) {
+      tocSide.close();
+      document.body.classList.remove("toc-open");
+      cfg.tocOpen = false;
+      persistCfg();
+    } else if (isWide()) {
+      document.documentElement.style.setProperty("--tocw", sideWidthFor(window.innerWidth) + "px");
+    }
+  });
   const storedSnaps = await loadSnaps().catch(function () { return null; });
   if (Array.isArray(storedSnaps)) { snaps = storedSnaps.slice(0, 5); refreshBackButton(); }
   setWakeLabel(wakeWanted ? '已开启' : '未开启');

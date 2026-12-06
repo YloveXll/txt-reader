@@ -7,13 +7,13 @@
  */
 
 /** 章级标题：序章/楔子/尾声/后记，或 第X章/幕/回/节（可带标题） */
-export const HEAD_RE = /^(?:序[ \u3000]?章|楔[ \u3000]?子|尾[ \u3000]?声|后[ \u3000]?记|第[0-9零一二三四五六七八九十百千两]{1,6}[章幕回节])(?:[ \u3000].{0,50})?$/;
+const HEAD_RE = /^(?:序[ \u3000]?章|楔[ \u3000]?子|尾[ \u3000]?声|后[ \u3000]?记|第[0-9零一二三四五六七八九十百千两]{1,6}[章幕回节])(?:[ \u3000].{0,50})?$/;
 
 /** 同上，但不带标题（裸标题行，标题在下面几行） */
-export const BARE_RE = /^(?:序[ \u3000]?章|楔[ \u3000]?子|尾[ \u3000]?声|后[ \u3000]?记|第[0-9零一二三四五六七八九十百千两]{1,6}[章幕回节])$/;
+const BARE_RE = /^(?:序[ \u3000]?章|楔[ \u3000]?子|尾[ \u3000]?声|后[ \u3000]?记|第[0-9零一二三四五六七八九十百千两]{1,6}[章幕回节])$/;
 
 /** 卷/部标题：龙族Ⅰ·火之晨曦 / 龙族III·黑月之潮（中） / 龙族 IV ·奥丁之渊 */
-export const VOL_RE = /^龙族[ⅠⅡⅢⅣⅤIVXivx前传0-9 、]{0,8}[·・].{1,24}$/;
+const VOL_RE = /^龙族[ⅠⅡⅢⅣⅤIVXivx前传0-9 、]{0,8}[·・].{1,24}$/;
 
 /**
  * 「脏标题」：真书里有被上一句尾巴粘住的章标题，实测样本——
@@ -27,7 +27,7 @@ const BAD_PREFIX = /[。！？，、；："''（）《》【】\[\]0-9A-Za-z]/;
  * 判定一行是不是章节标题；脏标题会被剥掉前缀。
  * @returns {{title:string, bare:boolean, dirty:boolean, prefix?:string}|null}
  */
-export function matchHeading(raw) {
+function matchHeading(raw) {
   const t = String(raw).trim();
   if (HEAD_RE.test(t)) return { title: t, bare: BARE_RE.test(t), dirty: false };
   const m = t.match(DIRTY_HEAD);
@@ -39,7 +39,7 @@ const isAscii = (s) => /^[\x00-\x7F]*$/.test(s);
 
 /** 中文数字 → 整数（只处理常见 1–999 写法） */
 const CN_DIGIT = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-export function cnToNum(s) {
+function cnToNum(s) {
   if (/^\d+$/.test(s)) return parseInt(s, 10);
   let n = 0, tmp = 0, seen = false;
   for (const c of s) {

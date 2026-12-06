@@ -31,7 +31,7 @@ export { FONT_STACKS };
 /** 顶栏高度，必须与 app/index.html 里 #bar 的 height 一致 */
 const BAR_H = 52;
 /** 双页断点：视口宽度 >= 该值用双页（条1，实现时定，已报 Ren） */
-export const WIDE_BREAKPOINT = 900;
+const WIDE_BREAKPOINT = 900;
 /** 双页时的栏间距 */
 const GAP_WIDE = 48;
 /** 章末无缝窗口：前 1 + 当前 + 后 1（Ren 定死，不设字数护栏） */
@@ -701,7 +701,7 @@ export function createReader(o) {
     render: render,
     setLayout: setLayout,
     refit: refit,
-    setFlipMode: setFlipMode,   // 诊断用：页 → 章映射（与页码同源）
+    setFlipMode: setFlipMode,
     get flipMode() { return flipMode; },
     nextPage: nextPage,
     prevPage: prevPage,

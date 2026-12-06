@@ -49,7 +49,7 @@ export function kvSet(key, value) {
   });
 }
 
-export function kvDel(key) {
+function kvDel(key) {
   return tx('readwrite').then(function (s) {
     return new Promise(function (resolve, reject) {
       const r = s.delete(key);

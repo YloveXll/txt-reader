@@ -9,7 +9,7 @@
  * 版本：改前端任何文件时把 VERSION 和 app/index.html 的 APP_VERSION 一起 bump；
  * 缓存名带版本，激活时清掉旧版本，避免「缓存了旧 JS」这类经典事故。
  */
-const VERSION = '0.11.5';
+const VERSION = '0.12.0';
 const CACHE = 'rd-' + VERSION;
 
 /** 应用外壳：首次安装就缓下来，断网也能打开 */
@@ -34,7 +34,8 @@ const SHELL = [
   './src/glass.js',
   './src/toolbar.js',
   './src/slider.js',
-  './src/panels.js'
+  './src/panels.js',
+  './src/tocside.js'
 ];
 
 self.addEventListener('install', (e) => {

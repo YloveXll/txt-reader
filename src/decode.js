@@ -24,10 +24,3 @@ export function normalizeText(s) {
     .replace(/^\uFEFF/, '')
     .replace(/[\u200B-\u200D\uFEFF]/g, '');
 }
-
-/** 掉书袋用的：统计多少个换行，仅诊断 */
-export function countLines(s) {
-  let n = 1;
-  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) === 10) n++;
-  return n;
-}

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>目录左侧栏 · 电脑端定版原型</title>
+</head>
+<body style="margin:0;padding:24px;background:#E9E2D2">
+<style>
+*{box-sizing:border-box} .ct5{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.ct5 .fr{position:relative;width:880px;max-width:100%;height:560px;margin:0 auto;border-radius:20px;overflow:hidden;background:var(--bg);box-shadow:0 14px 44px rgba(80,60,20,.22);display:flex;color:var(--ink);transition:background .35s ease,color .35s ease;
+ --bg:#F7F2E7;--paper:#FBF7EC;--ink:#3B2F22;--body:#4A3D2B;--muted:#8A795C;--faint:#A08C66;--row:rgba(120,95,50,.055);--rowhov:rgba(176,141,79,.14);--cur:rgba(176,141,79,.2);--accent:#B08D4F;--track:rgba(120,95,50,.22);--searchbg:rgba(120,95,50,.08);--tabon:rgba(176,141,79,.24)}
+.ct5 .fr[data-theme="white"]{--bg:#EDEDE8;--paper:#FFFFFF;--ink:#2A2620;--body:#3D382F;--muted:#8B8578;--faint:#ABA396;--row:rgba(60,55,40,.05);--rowhov:rgba(176,141,79,.12);--cur:rgba(176,141,79,.18);--searchbg:rgba(60,55,40,.06);--track:rgba(60,55,40,.18);--tabon:rgba(176,141,79,.22)}
+.ct5 .fr[data-theme="green"]{--bg:#D7E4CF;--paper:#E4EFDB;--ink:#2C3A28;--body:#3A4A34;--muted:#71856A;--faint:#93A789;--row:rgba(70,100,60,.07);--rowhov:rgba(106,143,95,.16);--cur:rgba(106,143,95,.22);--accent:#5F7F52;--track:rgba(70,100,60,.25);--searchbg:rgba(70,100,60,.09);--tabon:rgba(106,143,95,.25)}
+.ct5 .fr[data-theme="dark"]{--bg:#141519;--paper:#1E2026;--ink:#DCD6C9;--body:#CFC9BB;--muted:#8E897D;--faint:#6E6A5F;--row:rgba(255,255,255,.055);--rowhov:rgba(201,163,95,.16);--cur:rgba(201,163,95,.22);--accent:#C9A35F;--track:rgba(255,255,255,.18);--searchbg:rgba(255,255,255,.07);--tabon:rgba(201,163,95,.26)}
+.ct5 .side{width:0;overflow:hidden;flex:none;transition:width .52s cubic-bezier(.32,.72,0,1)}
+.ct5 .fr.open .side{width:210px}
+.ct5 .card{width:190px;height:calc(100% - 28px);margin:14px 0 14px 12px;background:var(--paper);border-radius:22px;box-shadow:0 10px 28px rgba(60,45,15,.16);display:flex;flex-direction:column;padding:14px 12px 10px;opacity:0;transform:translateX(-16px);transition:opacity .38s ease .05s,transform .52s cubic-bezier(.32,.72,0,1) .05s,background .35s ease}
+.ct5 .fr.open .card{opacity:1;transform:none}
+.ct5 .tabs{display:flex;gap:4px;margin-bottom:11px}
+.ct5 .tab{padding:5px 10px;border-radius:999px;font-size:12px;color:var(--muted);cursor:pointer;border:0;background:transparent;font-family:inherit;transition:background .2s,color .2s;white-space:nowrap}
+.ct5 .tab.on{background:var(--tabon);color:var(--ink);font-weight:600}
+.ct5 .card h3{font-family:"Songti SC","STSong",serif;font-size:21px;margin:0 0 2px;font-weight:700}
+.ct5 .meta{font-size:11px;color:var(--muted);margin-bottom:9px}
+.ct5 .sbox{display:flex;align-items:center;gap:5px;background:var(--searchbg);border-radius:9px;padding:6px 9px;margin-bottom:8px;color:var(--faint)}
+.ct5 .sbox input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:12.5px;color:var(--ink);font-family:inherit}
+.ct5 .sbox input::placeholder{color:var(--faint)}
+.ct5 .scount{font-size:11px;color:var(--muted);margin-bottom:7px;min-height:14px}
+.ct5 .list{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
+.ct5 .list::-webkit-scrollbar{width:4px}
+.ct5 .list::-webkit-scrollbar-thumb{background:var(--track);border-radius:2px}
+.ct5 .vol{text-align:center;font-size:10.5px;color:var(--faint);margin:9px 0 5px;letter-spacing:.5px}
+.ct5 .ch{display:flex;align-items:flex-start;gap:6px;background:var(--row);border-radius:11px;padding:8px 10px;margin-bottom:5px;font-size:13px;line-height:1.45;color:var(--body);cursor:pointer;border:0;width:100%;text-align:left;font-family:inherit;transition:background .15s}
+.ct5 .ch:hover{background:var(--rowhov)}
+.ct5 .ch .no{font-size:10.5px;color:var(--faint);width:17px;flex:none;text-align:right;padding-top:2px}
+.ct5 .ch .nm{flex:1;min-width:0}
+.ct5 .ch .nm mark{background:transparent;color:var(--accent);font-weight:700}
+.ct5 .ch.cur{background:var(--cur);color:var(--ink);font-weight:600}
+.ct5 .badge{margin-left:4px;flex:none;font-size:9.5px;font-weight:600;color:#FFFDF6;background:var(--accent);border-radius:999px;padding:2px 7px;margin-top:1px}
+.ct5 .empty{padding:26px 8px;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.9}
+.ct5 .main{flex:1;position:relative;min-width:0}
+.ct5 .spread{position:absolute;inset:0;display:flex;padding:70px 48px 118px;gap:52px;font-family:"Songti SC","STSong",serif;color:var(--body);transition:opacity .22s ease}
+.ct5 .spread.dim{opacity:.15}
+.ct5 .spread::before{content:'';position:absolute;left:50%;top:76px;bottom:128px;width:1px;background:linear-gradient(rgba(120,95,50,0),var(--track),rgba(120,95,50,0))}
+.ct5 .col{flex:1;min-width:0}.ct5 .col h3{font-size:19px;margin:0 0 4px;color:var(--ink)}.ct5 .col .sub{font-size:11px;color:var(--muted);font-family:-apple-system,"PingFang SC",sans-serif;margin-bottom:14px}
+.ct5 .col p{font-size:14.5px;line-height:1.95;text-indent:2em;margin:0 0 11px}
+.ct5 .glass{position:relative;background:rgba(255,255,255,.08);-webkit-backdrop-filter:blur(3px) saturate(160%);backdrop-filter:blur(3px) saturate(160%);box-shadow:inset 2px -2px 1px -1px rgba(255,255,255,.8),inset -2px 2px 1px -1px rgba(255,255,255,.8),inset 6px -6px 1px -6px rgba(255,255,255,.45),inset -6px 6px 1px -6px rgba(255,255,255,.45),inset 0 0 3px rgba(96,74,32,.2),0 10px 28px rgba(90,70,30,.16);overflow:hidden;isolation:isolate}
+.ct5 .glass .spec{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:linear-gradient(155deg,rgba(255,255,255,.95),rgba(255,255,255,.18) 32%,rgba(255,255,255,.04) 58%,rgba(255,255,255,.55));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:3}
+.ct5 .glass .glow{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(45deg,rgba(255,255,255,.5),transparent 25%,transparent 75%,rgba(255,255,255,.5));filter:blur(3px);opacity:.9;pointer-events:none;z-index:2}
+.ct5 .top{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(560px,92%);height:52px;border-radius:26px;z-index:20}
+.ct5 .top .tin{position:relative;z-index:4;display:flex;align-items:center;gap:10px;height:100%;padding:0 16px;color:var(--body);font-size:13.5px}
+.ct5 .bar{position:absolute;left:50%;transform:translateX(-50%);width:min(520px,92%);bottom:14px;border-radius:24px;z-index:20}
+.ct5 .bar .bin{position:relative;z-index:4;padding:10px 6px 8px}
+.ct5 .prog{position:relative;height:3px;margin:2px 12px 10px;border-radius:2px;background:var(--track)}
+.ct5 .prog i{position:absolute;left:0;top:0;bottom:0;width:52%;border-radius:2px;background:var(--accent)}
+.ct5 .prog b{position:absolute;top:50%;left:52%;width:13px;height:13px;margin-left:-6.5px;transform:translateY(-50%);border-radius:50%;background:#FFFDF6;border:1.5px solid var(--accent)}
+.ct5 .items{display:flex;justify-content:space-between}
+.ct5 .it{width:52px;text-align:center;font-size:10px;color:var(--body);cursor:pointer;background:none;border:0;font-family:inherit}.ct5 .it svg{display:block;margin:0 auto 3px}
+.ct5 .it.act{color:var(--accent);font-weight:600}
+.ct5 .toast{position:absolute;left:50%;bottom:118px;transform:translateX(-50%) translateY(8px);z-index:40;padding:9px 18px;border-radius:999px;font-size:13px;color:var(--ink);background:rgba(255,253,246,.55);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);box-shadow:inset 1.5px -1.5px 1px -.5px rgba(255,255,255,.9),inset -1.5px 1.5px 1px -.5px rgba(255,255,255,.9),0 8px 24px rgba(90,70,30,.2);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s cubic-bezier(.32,.72,0,1)}
+.ct5 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+<div class="ct5">
+ <div class="fr open" id="fr5">
+  <div class="side"><div class="card">
+   <div class="tabs"><button class="tab on" data-v="toc">目录</button><button class="tab" data-v="bm">书签</button><button class="tab" data-v="se">搜索章节</button></div>
+   <div id="viewToc" style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <h3>目录</h3>
+    <div class="meta">龙族全本 · 共 117 章</div>
+    <div class="list" id="tocList5">
+     <button class="ch"><span class="no">55</span><span class="nm">第十四章 王的血祭</span></button>
+     <button class="ch"><span class="no">56</span><span class="nm">第十五章 潜龙升空之海</span></button>
+     <div class="vol">— 黑月之潮（中） —</div>
+     <button class="ch"><span class="no">57</span><span class="nm">第一章 风与潮之夜</span></button>
+     <button class="ch"><span class="no">58</span><span class="nm">第二章 浩劫的轮回</span></button>
+     <button class="ch"><span class="no">59</span><span class="nm">第三章 老板</span></button>
+     <button class="ch"><span class="no">60</span><span class="nm">第四章 檀香味头发的女孩</span></button>
+     <button class="ch cur"><span class="no">61</span><span class="nm">第五章 荆棘丛中的男孩</span><span class="badge">在读</span></button>
+     <button class="ch"><span class="no">62</span><span class="nm">第六章 男人的花道</span></button>
+     <button class="ch"><span class="no">63</span><span class="nm">第七章 樱花与红莲</span></button>
+     <button class="ch"><span class="no">64</span><span class="nm">第八章 进击的老鼠队</span></button>
+     <button class="ch"><span class="no">65</span><span class="nm">第九章 神画图卷</span></button>
+     <button class="ch"><span class="no">66</span><span class="nm">第十章 正义的朋友</span></button>
+     <button class="ch"><span class="no">67</span><span class="nm">第十一章 末代皇帝与最后一个克格勃</span></button>
+     <div class="vol">— 黑月之潮（下） —</div>
+     <button class="ch"><span class="no">68</span><span class="nm">第一章 风与潮之夜</span></button>
+     <button class="ch"><span class="no">69</span><span class="nm">第二章 浩劫的轮回</span></button>
+    </div>
+   </div>
+   <div id="viewBm" style="display:none;flex:1;flex-direction:column">
+    <h3>书签</h3>
+    <div class="meta">这本书的书签</div>
+    <div class="empty">还没有书签<br>读到想留住的地方，在顶栏点书签图标</div>
+   </div>
+   <div id="viewSe" style="display:none;flex:1;flex-direction:column">
+    <h3>搜索章节</h3>
+    <div class="meta">输入即搜，不用按回车</div>
+    <div class="sbox"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="seInput5" type="text" placeholder="输入章节名关键词"></div>
+    <div class="scount" id="seCount5"></div>
+    <div class="list" id="seList5"><div class="empty">输入关键词<br>下面实时列出匹配的章节</div></div>
+   </div>
+  </div></div>
+  <div class="main">
+   <div class="spread" id="spread5">
+    <div class="col"><h3>第五章 荆棘丛中的男孩</h3><div class="sub">龙族 · 第 61 章 / 共 117 章</div>
+    <p>夜里十一点，宿舍的灯已经熄了，只有下铺的台灯还亮着一小团。窗外的雨敲在铁皮棚子上，密密地响。</p>
+    <p>他把书签夹回书里，揉了揉眼睛，明天还有早八，可这一章不看完，心里总像欠着什么。</p></div>
+    <div class="col"><p>雨小些的时候，他披上外套去走廊尽头接水。热水器的红灯一闪一闪，像谁在暗处眨着眼睛。</p>
+    <p>回到座位上，台灯的光晕落在书页上，刚刚好圈住那一行字：我们仍会醒来。</p></div>
+   </div>
+   <div class="top glass"><div class="tin"><span>☁</span><b>龙族全本</b><span style="flex:1;text-align:center;font-weight:400">第五章 荆棘丛中的男孩</span><span>🔖</span><span>•••</span></div><div class="spec"></div><div class="glow"></div></div>
+   <div class="toast" id="toast5">书页已翻至第 62 章</div>
+   <div class="bar glass"><div class="bin"><div class="prog"><i></i><b></b></div>
+    <div class="items">
+     <button class="it act" id="tocBtn5"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>目录</button>
+     <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9"/></svg>亮度</div>
+     <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M8 7h8M8 11h8"/></svg>翻页</div>
+     <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4.2-6.4"/></svg>进度</div>
+     <div class="it"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.7-2.9l-.06-.06A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.7-2.9l-.06-.06A2 2 0 1 1 9.07 5.2l.06.06a1.7 1.7 0 0 0 2.9 1.2V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4Z"/></svg>设置</div>
+    </div></div><div class="spec"></div><div class="glow"></div></div>
+  </div>
+ </div>
+</div>
+<script>
+(function(){var root=document.currentScript.previousElementSibling;
+ var fr=root.querySelector('#fr5'),spread=root.querySelector('#spread5'),toast=root.querySelector('#toast5'),tt,st;
+ function toggle(){var opening=!fr.classList.contains('open');spread.classList.add('dim');fr.classList.toggle('open');root.querySelector('#tocBtn5').classList.toggle('act',fr.classList.contains('open'));clearTimeout(st);st=setTimeout(function(){spread.classList.remove('dim')},opening?300:260)}
+ root.querySelector('#tocBtn5').addEventListener('click',toggle);
+
+ var views={toc:root.querySelector('#viewToc'),bm:root.querySelector('#viewBm'),se:root.querySelector('#viewSe')};
+ root.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){
+   root.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on')});t.classList.add('on');
+   Object.keys(views).forEach(function(k){views[k].style.display='none'});
+   var v=views[t.dataset.v];v.style.display='flex';
+   if(t.dataset.v==='se'){var inp=root.querySelector('#seInput5');setTimeout(function(){inp.focus()},60)}
+ })});
+ function jump(no){toast.textContent='书页已翻至第 '+no+' 章';toast.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show')},1800)}
+ var toc=root.querySelector('#tocList5');
+ toc.querySelectorAll('.ch').forEach(function(b){b.addEventListener('click',function(){
+   toc.querySelectorAll('.ch').forEach(function(x){x.classList.remove('cur');var bd=x.querySelector('.badge');if(bd)bd.remove()});
+   b.classList.add('cur');var s=document.createElement('span');s.className='badge';s.textContent='在读';b.appendChild(s);
+   jump(b.querySelector('.no').textContent);
+ })});
+ var data=[];toc.querySelectorAll('.ch').forEach(function(b){data.push({no:b.querySelector('.no').textContent,nm:b.querySelector('.nm').textContent})});
+ var inp=root.querySelector('#seInput5'),seList5=root.querySelector('#seList5'),seCount5=root.querySelector('#seCount5');
+ inp.addEventListener('input',function(){
+   var q=inp.value.trim();
+   if(!q){seCount5.textContent='';seList5.innerHTML='<div class="empty">输入关键词<br>下面实时列出匹配的章节</div>';return}
+   var hits=data.filter(function(d){return d.nm.indexOf(q)>=0});
+   seCount5.textContent=hits.length?('找到 '+hits.length+' 章'):'';
+   if(!hits.length){seList5.innerHTML='<div class="empty">没有匹配的章节<br>换个关键词试试</div>';return}
+   seList5.innerHTML='';
+   hits.forEach(function(d){
+     var b=document.createElement('button');b.className='ch';
+     var idx=d.nm.indexOf(q);
+     var nm=d.nm.slice(0,idx)+'<mark>'+d.nm.slice(idx,idx+q.length)+'</mark>'+d.nm.slice(idx+q.length);
+     b.innerHTML='<span class="no">'+d.no+'</span><span class="nm">'+nm+'</span>';
+     b.addEventListener('click',function(){jump(d.no)});
+     seList5.appendChild(b);
+   });
+ });
+})();
+</script>
+</body>
+</html>

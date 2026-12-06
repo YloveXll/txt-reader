@@ -13,7 +13,7 @@
  */
 
 export const PREFIX = 'RDR1';
-export const CODE_VERSION = 1;
+const CODE_VERSION = 1;
 /** 整码长度上限（v3 §8）；本格式实测约 76 字符 */
 export const MAX_LEN = 400;
 
