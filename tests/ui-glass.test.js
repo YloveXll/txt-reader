@@ -148,6 +148,6 @@ test('工具栏：行为时长按规格（自动隐藏 2.5s、进场 380、出�
   assert.equal(TOOLBAR.curve, 'cubic-bezier(.32,.72,0,1)');
   const css = toolbarCss();
   assert.ok(css.includes('380ms') || css.includes(TOOLBAR.enterMs + 'ms'));
-  assert.ok(css.includes('#B08D4F'));
+  assert.ok(css.includes('var(--accent)'));   // 强调色走主题变量，可被设置页切换
   assert.ok(css.includes('1.5px solid'));
 });
