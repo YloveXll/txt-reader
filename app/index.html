@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.3';
+const APP_VERSION = '0.13.4';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -551,7 +551,8 @@ function applyMargins() {
 }
 
 function settingsHandlers() {
-  return {
+  const handlersSelf = {};
+  Object.assign(handlersSelf, {
     slider: function (doc, o) {
       return createDroplet({
         doc: doc,
@@ -586,8 +587,18 @@ function settingsHandlers() {
           elegant: "\"Kaiti SC\",\"KaiTi\",serif", mono: "\"Consolas\",\"SF Mono\",monospace" };
         document.documentElement.style.setProperty("--uifont", map[v] || map.sys);
       }
-      else if (k === "uiSize") document.documentElement.style.setProperty("--uifs", v === "s" ? "small" : v === "l" ? "large" : "medium");
+      else if (k === "uiSize") {
+        const px = v === "s" ? 13 : v === "l" ? 17 : 15;
+        document.documentElement.style.setProperty("--uifs", px + "px");
+        document.documentElement.style.setProperty("--uifscale", String(px / 15));
+      }
       else if (k === "flip" && reader.setFlipMode) reader.setFlipMode(v);
+      else if (k === "column" && reader.setColumnMode) {
+        const pos = book ? reader.position() : null;
+        reader.setColumnMode(v);
+        if (book && pos) reader.setLayout(pos.off);
+      }
+      else if (k === "longPress" && reader.setLongPress) reader.setLongPress(v);
       else if (k === "progressMode") syncToolbar();
       else if (k === "density") { document.body.classList.toggle("ui-compact", v === "compact"); document.body.classList.toggle("ui-loose", v === "loose"); }
       else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
@@ -613,7 +624,7 @@ function settingsHandlers() {
         cancelText: "取消"
       }).then(function (ok) {
         if (!ok) return;
-        doRestoreCategory(cat);
+        handlersSelf.doRestoreCategory(cat);   // 对象字面量里兄弟方法不在作用域，必须走 self
       });
     },
     doRestoreCategory: function (cat) {
@@ -626,7 +637,7 @@ function settingsHandlers() {
       document.documentElement.style.setProperty("--accent", cfg.accent);
       document.documentElement.style.setProperty("--uifont", "-apple-system,\"PingFang SC\",\"Microsoft YaHei\",sans-serif");
       persistCfg();
-      if (settingsPage && settingsPage.patch) settingsPage.patch(k, v);
+      if (settingsPage) settingsPage.setState(settingsState());
       showToast("已恢复「" + ({ type: "阅读排版", theme: "主题外观", turn: "翻页体验", chrome: "工具栏与显示", misc: "其他设置" }[cat] || "本类") + "」的默认设置");
     },
     restoreAll: function () {
@@ -649,7 +660,8 @@ function settingsHandlers() {
         if (settingsPage) settingsPage.setState(settingsState());
       });
     }
-  };
+  });
+  return handlersSelf;
 }
 
 function syncSampleVars() {
@@ -1642,7 +1654,45 @@ stage.addEventListener('touchend', function (e) {
 // （早期在 touchmove 里预置 used 标记，会把 touchend 的翻页整个吃掉，已删。）
 
 // 点击分区：左右各半屏（中间不再开目录，目录只走「目录」按钮）
+/* 长按连续翻页（cfg.longPress）：0.5s 起连翻、逐渐加速、松手即停 */
+let lpTimer = 0;
+let lpRepeat = 0;
+let lpFired = false;
+
+function stopLongPress() {
+  if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
+  if (lpRepeat) { clearTimeout(lpRepeat); lpRepeat = 0; }
+}
+
+function startLongPress(e) {
+  if (!cfg.longPress || !book) return;
+  if (toolbar && toolbar.visible) return;
+  const r = view.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  if (x >= r.width * 0.30 && x <= r.width * 0.70) return;   // 中 40% 是工具栏区，不连翻
+  const forward = x > r.width * 0.70;
+  lpFired = false;
+  stopLongPress();
+  lpTimer = setTimeout(function () {
+    lpTimer = 0;
+    lpFired = true;
+    let gap = 260;
+    const step = function () {
+      turn(forward ? reader.nextPage : reader.prevPage);
+      gap = Math.max(90, gap - 24);
+      lpRepeat = setTimeout(step, gap);
+    };
+    step();
+  }, 500);
+}
+
+stage.addEventListener('pointerdown', startLongPress);
+stage.addEventListener('pointerup', stopLongPress);
+stage.addEventListener('pointercancel', stopLongPress);
+stage.addEventListener('pointerleave', stopLongPress);
+
 stage.addEventListener('click', function (e) {
+  if (lpFired) { lpFired = false; return; }   // 长按连翻后，抬手那一下不再当点击
   if (Date.now() - swipedAt < 500) return;   // 刚滑过，别把这一下当点击
   if (!book) return;
   // 工具栏可见时：点正文只隐藏，不翻页（规格二·行为）
@@ -1775,6 +1825,8 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   if (cfg.accent) document.documentElement.style.setProperty("--accent", cfg.accent);
   applyInkChoice();
   applyMargins();
+  if (reader.setColumnMode) reader.setColumnMode(cfg.column || "auto");
+  if (reader.setLongPress) reader.setLongPress(cfg.longPress !== false);
   if (isWide() && cfg.tocOpen) { tocSide.open(false); setTocOpen(true); }
   panels = createPanels({
     onClose: function () { if (toolbar && toolbar.hold) toolbar.hold(false); }

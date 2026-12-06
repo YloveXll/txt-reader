@@ -119,6 +119,8 @@ export function createReader(o) {
   let titles = [];                    // {el, ch}
   let lastBlock = null;
   let titleTimer = 0;
+  let columnMode = 'auto';
+  let longPressOn = true;
   let titleIdx = -1;              // 最近一次已发出的标题章号（与 curIdx 分开，防静默改写）
   let flipMode = 'slide';             // slide | sim | fade | none（UI 第二批）
   let flipRaf = 0;
@@ -140,7 +142,9 @@ export function createReader(o) {
 
   function computeLayout() {
     const r = stage.getBoundingClientRect();
-    perView = window.innerWidth >= WIDE_BREAKPOINT ? 2 : 1;
+    if (columnMode === 'single') perView = 1;
+    else if (columnMode === 'double') perView = 2;
+    else perView = window.innerWidth >= WIDE_BREAKPOINT ? 2 : 1;
     gap = perView === 2 ? GAP_WIDE : 0;
     pageW = Math.max(140, Math.floor((r.width - gap * (perView - 1)) / perView));
     pageH = Math.max(140, Math.floor(r.height));
@@ -494,6 +498,13 @@ export function createReader(o) {
     flipRaf = requestAnimationFrame(step);
   }
 
+  function setColumnMode(m) {
+    if (['auto', 'single', 'double'].indexOf(m) < 0) return;
+    columnMode = m;
+  }
+
+  function setLongPress(on) { longPressOn = !!on; }
+
   function setFlipMode(m) {
     if (['slide', 'sim', 'fade', 'none'].indexOf(m) < 0) return;
     flipMode = m;
@@ -706,6 +717,9 @@ export function createReader(o) {
     setLayout: setLayout,
     refit: refit,
     setFlipMode: setFlipMode,
+    setColumnMode: setColumnMode,
+    setLongPress: setLongPress,
+    get columnMode() { return columnMode; },
     get flipMode() { return flipMode; },
     nextPage: nextPage,
     prevPage: prevPage,

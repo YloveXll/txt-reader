@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>翻页方式小演示动画 · 定版（2026-12-06 Miyazaki 点准）</title>
+<style>
+  body{margin:0;background:#EFE9DA;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#3A3226}
+  .wrap{max-width:880px;margin:0 auto;padding:28px 20px}
+  h1{font-size:16px;margin:0 0 4px}
+  p.note{font-size:12.5px;color:#8A7A58;margin:0 0 18px;line-height:1.7}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .fc{border:1px solid #E0D5B8;border-radius:14px;background:#FDFAF2;padding:14px 8px 12px;text-align:center}
+  .fc .stage{position:relative;width:110px;height:82px;margin:0 auto;perspective:340px}
+  .fc .pg{position:absolute;inset:0;background:#FBF7EC;border:1px solid #E3D9C2;border-radius:3px;box-shadow:0 2px 6px rgba(90,70,30,.18);padding:10px 11px;box-sizing:border-box}
+  .fc .ln{height:4px;border-radius:2px;background:#CBBFA3;margin-bottom:6px}
+  .fc .ln.s{width:62%}
+  .fc .no{position:absolute;right:8px;bottom:5px;font-size:10px;color:#A08C5F}
+  .fc .nm{font-size:13px;margin-top:10px}
+  /* 定版数值：循环 2.2s；曲线 cubic-bezier(.32,.72,0,1)；只动 transform/opacity（无障碍降级时停） */
+  @keyframes kN{0%,49.9%{opacity:1}50%,100%{opacity:0}}
+  @keyframes kS{0%{transform:translateX(108%);box-shadow:-8px 0 12px rgba(90,70,30,0)}12%{box-shadow:-8px 0 12px rgba(90,70,30,.28)}38%,78%{transform:translateX(0);box-shadow:0 2px 6px rgba(90,70,30,.18)}92%,100%{transform:translateX(0);opacity:0}}
+  @keyframes kF{0%{opacity:0;transform:translateY(3px)}38%,78%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(0)}}
+  @keyframes kC{0%{transform:rotateY(-72deg);filter:brightness(.82)}38%,78%{transform:rotateY(0deg);filter:brightness(1)}94%,100%{transform:rotateY(0deg);opacity:0}}
+  .animN{animation:kN 2.2s steps(1,end) infinite}
+  .animS{animation:kS 2.2s cubic-bezier(.32,.72,0,1) infinite;will-change:transform,opacity}
+  .animF{animation:kF 2.2s cubic-bezier(.32,.72,0,1) infinite;will-change:transform,opacity}
+  .animC{animation:kC 2.2s cubic-bezier(.32,.72,0,1) infinite;transform-origin:left center;will-change:transform,opacity}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>翻页方式 · 小演示动画定版</h1>
+  <p class="note">2026-12-06 Miyazaki 在聊天演示框点准。要点：小页有纸色 #FBF7EC、文字行、页码；滑动带边缘软阴影滑入；淡入带 3px 上浮；仿真绕左缘 rotateY 翻页＋明暗变化；无动画只瞬间换内容与页码。循环 2.2s，曲线 cubic-bezier(.32,.72,0,1)，只动 transform/opacity 保帧率。产品里卡片尺寸按设置页原型（.popt 小页区）适配，动画参数照此文件。</p>
+  <div class="grid">
+    <div class="fc"><div class="stage"><div class="pg"><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="no">1</div></div><div class="pg animN"><div class="ln"></div><div class="ln s"></div><div class="ln"></div><div class="no">2</div></div></div><div class="nm">无动画</div></div>
+    <div class="fc"><div class="stage"><div class="pg"><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="no">1</div></div><div class="pg animS"><div class="ln"></div><div class="ln s"></div><div class="ln"></div><div class="no">2</div></div></div><div class="nm">平滑滑动</div></div>
+    <div class="fc"><div class="stage"><div class="pg"><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="no">1</div></div><div class="pg animF"><div class="ln"></div><div class="ln s"></div><div class="ln"></div><div class="no">2</div></div></div><div class="nm">淡入淡出</div></div>
+    <div class="fc"><div class="stage"><div class="pg"><div class="ln"></div><div class="ln"></div><div class="ln s"></div><div class="no">1</div></div><div class="pg animC"><div class="ln"></div><div class="ln s"></div><div class="ln"></div><div class="no">2</div></div></div><div class="nm">仿真</div></div>
+  </div>
+</div>
+</body>
+</html>

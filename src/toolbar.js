@@ -55,7 +55,7 @@ const STYLE_ID = 'rd-toolbar-style-v1';
 export function toolbarCss() {
   return `
 .rd-tools{position:fixed;inset:0;pointer-events:none;z-index:40;
-  font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+  font-family:var(--uifont,"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif)}
 .rd-tools .bar{position:absolute;pointer-events:auto;opacity:0;
   transform:translateY(var(--rd-hide-shift,-10px));
   transition:opacity ${TOOLBAR.exitMs}ms ${TOOLBAR.curve}, transform ${TOOLBAR.exitMs}ms ${TOOLBAR.curve};
@@ -65,15 +65,15 @@ export function toolbarCss() {
 .rd-tools .top{left:${TOOLBAR.margin}px;right:${TOOLBAR.margin}px;
   top:calc(env(safe-area-inset-top,0px) + ${TOOLBAR.topGap}px);
   height:${TOOLBAR.topH}px;border-radius:${TOOLBAR.topRadius}px;--rd-hide-shift:-12px;
-  display:flex;align-items:center;gap:10px;padding:0 14px;box-sizing:border-box}
+  display:flex;align-items:center;gap:var(--uidgap,10px);padding:0 14px;box-sizing:border-box}
 .rd-tools .bot{left:${TOOLBAR.margin}px;right:${TOOLBAR.margin}px;
   bottom:calc(env(safe-area-inset-bottom,0px) + ${TOOLBAR.bottomGap}px);
   border-radius:${TOOLBAR.bottomRadius}px;--rd-hide-shift:12px;padding:${TOOLBAR.bottomPad};
   box-sizing:border-box}
 .rd-tools .t-left{display:flex;align-items:center;gap:7px;min-width:0;flex:0 1 auto;color:#5C4B32}
-.rd-tools .t-title{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;
+.rd-tools .t-title{font-size:calc(13.5px * var(--uifscale,1));font-weight:600;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;max-width:38vw}
-.rd-tools .t-chap{flex:1;text-align:center;font-size:13px;color:#5C4B32;
+.rd-tools .t-chap{flex:1;text-align:center;font-size:calc(13px * var(--uifscale,1));color:#5C4B32;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .rd-tools .t-right{display:flex;align-items:center;gap:14px;color:#5C4B32;flex:none}
 .rd-tools .ico{display:inline-flex;align-items:center;justify-content:center;background:none;
@@ -92,7 +92,7 @@ export function toolbarCss() {
   border-radius:50%;background:#FFFDF6;border:1.5px solid var(--accent);
   box-shadow:0 1px 3px rgba(90,70,30,.28);left:0%}
 /* 五入口 */
-.rd-tools .items{display:flex;justify-content:space-between;align-items:flex-start}
+.rd-tools .items{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--uidgap,0px)}
 .rd-tools .item{width:${TOOLBAR.itemW}px;display:flex;flex-direction:column;align-items:center;gap:3px;
   background:none;border:0;padding:2px 0;color:#5C4B32;
   font-size:${TOOLBAR.labelPx}px;line-height:1;-webkit-tap-highlight-color:transparent;

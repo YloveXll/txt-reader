@@ -240,35 +240,73 @@ body.night .rdset{--sbg1:#22232A;--sbg2:#1B1C22;--scard:#2A2C33;--sline:rgba(255
 .rdset .popt.on{border-color:var(--accent);background:rgba(176,141,79,.12)}
 .rdset .popt .demo{height:66px;border-radius:10px;background:rgba(60,50,30,.05);
   display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}
-.rdset .popt .pg{width:46px;height:54px;background:#FBF7EC;border-radius:4px;
-  box-shadow:0 3px 8px rgba(90,70,30,.22);padding:8px 7px;box-sizing:border-box;
-  perspective:300px;transform-style:preserve-3d}
-.rdset .popt .pg{position:relative;padding:8px 7px 12px}
-.rdset .popt .pg u{display:block;height:3px;border-radius:2px;background:rgba(60,50,30,.22);
-  margin-bottom:4px;text-decoration:none}
-.rdset .popt .pg i{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-style:normal;
-  font-size:6px;color:rgba(60,50,30,.45)}
+.rdset .popt .pg{width:64px;height:78px;background:#FBF7EC;border:1px solid #E3D9C2;border-radius:3px;
+  box-shadow:0 2px 6px rgba(90,70,30,.18);padding:10px 11px;box-sizing:border-box;perspective:340px}
+.rdset .popt .pg u{display:block;height:4px;border-radius:2px;background:#CBBFA3;margin-bottom:6px;text-decoration:none}
+.rdset .popt .pg u.s{width:62%}
+.rdset .popt .pg i{position:absolute;right:8px;bottom:5px;font-style:normal;font-size:10px;color:#A08C5F}
 .rdset .popt .pg em{display:block;height:2px;width:70%;background:var(--accent);border-radius:1px}
 .rdset .popt .nm{font-size:12.5px;font-weight:600;color:var(--ink)}
 .rdset .popt .ds{font-size:11px;color:var(--muted)}
 .rdset.less-motion .popt .pg,.rdset.less-motion .popt .pg u{animation:none !important;transition:none !important}
 .rdset .cc{display:flex;align-items:center;gap:10px}
+.rdset .picker{position:relative;width:192px;user-select:none;touch-action:none}
+.rdset .picker .sv{position:relative;height:120px;border-radius:10px;cursor:crosshair;overflow:hidden;
+  border:1px solid var(--sline)}
+.rdset .picker .sv .dot2{position:absolute;width:12px;height:12px;border-radius:50%;
+  border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none}
+.rdset .picker .hue{position:relative;height:14px;border-radius:7px;margin-top:10px;cursor:pointer;
+  background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:1px solid var(--sline)}
+.rdset .picker .hue .dot2{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;
+  transform:translate(-50%,-50%);background:transparent;border:2px solid #fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
 .rdset .cc input[type=color]{width:34px;height:34px;border:0;background:none;padding:0;
   border-radius:50%;overflow:hidden;cursor:pointer;-webkit-appearance:none;appearance:none;
   box-shadow:0 0 0 1px rgba(60,50,30,.18),0 1px 4px rgba(60,45,15,.18)}
+.rdset .picker{position:relative;width:192px;user-select:none;touch-action:none}
+.rdset .picker .sv{position:relative;height:120px;border-radius:10px;cursor:crosshair;overflow:hidden;
+  border:1px solid var(--sline)}
+.rdset .picker .sv .dot2{position:absolute;width:12px;height:12px;border-radius:50%;
+  border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none}
+.rdset .picker .hue{position:relative;height:14px;border-radius:7px;margin-top:10px;cursor:pointer;
+  background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:1px solid var(--sline)}
+.rdset .picker .hue .dot2{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;
+  transform:translate(-50%,-50%);background:transparent;border:2px solid #fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
 .rdset .cc input[type=color]::-webkit-color-swatch-wrapper{padding:0;border-radius:50%}
+.rdset .picker{position:relative;width:192px;user-select:none;touch-action:none}
+.rdset .picker .sv{position:relative;height:120px;border-radius:10px;cursor:crosshair;overflow:hidden;
+  border:1px solid var(--sline)}
+.rdset .picker .sv .dot2{position:absolute;width:12px;height:12px;border-radius:50%;
+  border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none}
+.rdset .picker .hue{position:relative;height:14px;border-radius:7px;margin-top:10px;cursor:pointer;
+  background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:1px solid var(--sline)}
+.rdset .picker .hue .dot2{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;
+  transform:translate(-50%,-50%);background:transparent;border:2px solid #fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
 .rdset .cc input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.rdset .picker{position:relative;width:192px;user-select:none;touch-action:none}
+.rdset .picker .sv{position:relative;height:120px;border-radius:10px;cursor:crosshair;overflow:hidden;
+  border:1px solid var(--sline)}
+.rdset .picker .sv .dot2{position:absolute;width:12px;height:12px;border-radius:50%;
+  border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none}
+.rdset .picker .hue{position:relative;height:14px;border-radius:7px;margin-top:10px;cursor:pointer;
+  background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);border:1px solid var(--sline)}
+.rdset .picker .hue .dot2{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;
+  transform:translate(-50%,-50%);background:transparent;border:2px solid #fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
 .rdset .cc input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 .rdset .cc code{font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
 
-@keyframes kfNone{0%,49%{opacity:1;transform:none}50%,100%{opacity:.55;transform:translateX(-4px)}}
-@keyframes kfSlide{0%{transform:translateX(26px);opacity:0;box-shadow:-10px 0 14px rgba(90,70,30,.18)}22%{transform:none;opacity:1;box-shadow:0 3px 8px rgba(90,70,30,.22)}78%{transform:none;opacity:1}100%{transform:translateX(-26px);opacity:0}}
-@keyframes kfFade{0%{opacity:0;transform:translateY(3px)}28%{opacity:1;transform:none}72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(3px)}}
-@keyframes kfCurl{0%{transform:perspective(300px) rotateY(0);filter:brightness(1)}55%{transform:perspective(300px) rotateY(-38deg);filter:brightness(.82)}100%{transform:perspective(300px) rotateY(0);filter:brightness(1)}}
-.rdset .popt .pg.a-none{animation:kfNone 2.2s steps(1) infinite}
-.rdset .popt .pg.a-slide{animation:kfSlide 2.2s cubic-bezier(.32,.72,0,1) infinite}
-.rdset .popt .pg.a-fade{animation:kfFade 2.2s cubic-bezier(.32,.72,0,1) infinite}
-.rdset .popt .pg.a-curl{animation:kfCurl 2.2s cubic-bezier(.32,.72,0,1) infinite}
+@keyframes kN{0%,49.9%{opacity:1}50%,100%{opacity:0}}
+@keyframes kS{0%{transform:translateX(108%);box-shadow:-8px 0 12px rgba(90,70,30,0)}12%{box-shadow:-8px 0 12px rgba(90,70,30,.28)}38%,78%{transform:translateX(0);box-shadow:0 2px 6px rgba(90,70,30,.18)}92%,100%{transform:translateX(0);opacity:0}}
+@keyframes kF{0%{opacity:0;transform:translateY(3px)}38%,78%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(0)}}
+@keyframes kC{0%{transform:rotateY(-72deg);filter:brightness(.82)}38%,78%{transform:rotateY(0deg);filter:brightness(1)}94%,100%{transform:rotateY(0deg);opacity:0}}
+.rdset .popt .pg.animN{animation:kN 2.2s steps(1,end) infinite}
+.rdset .popt .pg.animS{animation:kS 2.2s cubic-bezier(.32,.72,0,1) infinite;will-change:transform,opacity}
+.rdset .popt .pg.animF{animation:kF 2.2s cubic-bezier(.32,.72,0,1) infinite;will-change:transform,opacity}
+.rdset .popt .pg.animC{animation:kC 2.2s cubic-bezier(.32,.72,0,1) infinite;transform-origin:left center;will-change:transform,opacity}
+.rdset.less-motion .popt .pg{animation:none !important}
 .rdset.dui-compact .ni{padding:5px 10px}
 .rdset.dui-compact .content{padding:22px 36px 30px}
 .rdset.dui-loose .ni{padding:12px 10px}
@@ -552,20 +590,87 @@ export function createSettings(opts = {}) {
     const ccRow = el(doc, 'div', 'srow');
     const ccLeft = el(doc, 'div');
     ccLeft.appendChild(document.createTextNode('自定义背景'));
-    const pick = el(doc, 'input');
-    pick.type = 'color';
-    pick.value = state.customBg || (THEMES_DAY8.find((x) => x.id === state.themeId) || THEMES_DAY8[0]).bg;
-    const hex = el(doc, 'code', '', pick.value.toUpperCase());
+    const startHex = state.customBg || (THEMES_DAY8.find((x) => x.id === state.themeId) || THEMES_DAY8[0]).bg;
     const wrap = el(doc, 'div', 'cc');
-    wrap.appendChild(pick);
+    const picker = el(doc, 'div', 'picker');
+    const sv = el(doc, 'div', 'sv');
+    const svDot = el(doc, 'div', 'dot2');
+    const hue = el(doc, 'div', 'hue');
+    const hueDot = el(doc, 'div', 'dot2');
+    sv.appendChild(svDot);
+    hue.appendChild(hueDot);
+    picker.appendChild(sv);
+    picker.appendChild(hue);
+    const hex = el(doc, 'code', '', startHex.toUpperCase());
+    wrap.appendChild(picker);
     wrap.appendChild(hex);
-    pick.addEventListener('input', () => {
-      hex.textContent = pick.value.toUpperCase();
-      state.customBg = pick.value;
+
+    const rgb2hsv = function (hex) {
+      const h0 = String(hex || '#F7F2E7').replace('#', '');
+      const f = h0.length === 3 ? h0.split('').map(function (c) { return c + c; }).join('') : h0;
+      const r = parseInt(f.slice(0, 2), 16) / 255, g = parseInt(f.slice(2, 4), 16) / 255, b = parseInt(f.slice(4, 6), 16) / 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      let hh = 0;
+      if (d) {
+        if (mx === r) hh = ((g - b) / d) % 6; else if (mx === g) hh = (b - r) / d + 2; else hh = (r - g) / d + 4;
+        hh *= 60; if (hh < 0) hh += 360;
+      }
+      return { h: hh, s: mx ? d / mx : 0, v: mx };
+    };
+    const hsv2hex = function (h, s, v) {
+      const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+      let rr = 0, gg = 0, bb = 0;
+      if (h < 60) { rr = c; gg = x; } else if (h < 120) { rr = x; gg = c; }
+      else if (h < 180) { gg = c; bb = x; } else if (h < 240) { gg = x; bb = c; }
+      else if (h < 300) { rr = x; bb = c; } else { rr = c; bb = x; }
+      const to = function (n) { const s2 = Math.round((n + m) * 255).toString(16); return s2.length === 1 ? '0' + s2 : s2; };
+      return '#' + to(rr) + to(gg) + to(bb);
+    };
+
+    const hsv = rgb2hsv(startHex);
+    let H = hsv.h, S = hsv.s, V = hsv.v;
+
+    const paintPicker = function () {
+      sv.style.background = 'linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, hsl(' + H + ',100%,50%))';
+      svDot.style.left = (S * 100) + '%';
+      svDot.style.top = ((1 - V) * 100) + '%';
+      svDot.style.background = hsv2hex(H, S, V);
+      hueDot.style.left = (H / 360 * 100) + '%';
+      hueDot.style.background = 'hsl(' + H + ',100%,50%)';
+    };
+
+    const commit = function (apply) {
+      const hexv = hsv2hex(H, S, V);
+      hex.textContent = hexv.toUpperCase();
+      state.customBg = hexv;
       state.themeId = '';
-      h.applyTheme('', pick.value);
-      renderContent(false);
-    });
+      if (apply) h.applyTheme('', hexv);       // 拖动过程中就实时预览背景
+    };
+
+    const drag = function (which) {
+      return function (e) {
+        const move = function (ev) {
+          const r = (which === 'sv' ? sv : hue).getBoundingClientRect();
+          if (which === 'sv') {
+            S = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+            V = 1 - Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+          } else {
+            H = Math.min(359.9, Math.max(0, (ev.clientX - r.left) / r.width * 360));
+          }
+          paintPicker();
+          commit(true);
+        };
+        move(e);
+        const up = function () { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); h.set('customBg', state.customBg); };
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', up);
+        e.preventDefault();
+      };
+    };
+    sv.addEventListener('pointerdown', drag('sv'));
+    hue.addEventListener('pointerdown', drag('hue'));
+    paintPicker();
+
     ccRow.appendChild(ccLeft);
     ccRow.appendChild(wrap);
     cc.appendChild(ccRow);
@@ -707,8 +812,8 @@ export function createSettings(opts = {}) {
       const b = el(doc, 'button', 'popt' + ((state.flip || 'slide') === o.id ? ' on' : ''));
       b.type = 'button';
       const demo = el(doc, 'div', 'demo');
-      const pg = el(doc, 'div', 'pg a-' + (o.id === 'sim' ? 'curl' : o.id));
-      pg.innerHTML = '<u></u><u style="width:82%"></u><u style="width:64%"></u><em></em><i>' + (2 + idx) + '</i>';
+      const pg = el(doc, 'div', 'pg ' + ({ none: 'animN', slide: 'animS', fade: 'animF', sim: 'animC' }[o.id] || 'animN'));
+      pg.innerHTML = '<u></u><u class="s"></u><u style="width:78%"></u><i>' + (2 + idx) + '</i>';
       demo.appendChild(pg);
       b.appendChild(demo);
       b.appendChild(el(doc, 'div', 'nm', o.name));
