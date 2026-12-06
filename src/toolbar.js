@@ -65,7 +65,7 @@ export function toolbarCss() {
 .rd-tools .top{left:${TOOLBAR.margin}px;right:${TOOLBAR.margin}px;
   top:calc(env(safe-area-inset-top,0px) + ${TOOLBAR.topGap}px);
   height:${TOOLBAR.topH}px;border-radius:${TOOLBAR.topRadius}px;--rd-hide-shift:-12px;
-  display:flex;align-items:center;gap:var(--uidgap,10px);padding:0 14px;box-sizing:border-box}
+  display:flex;align-items:center;gap:var(--uidgap,10px);padding:0 var(--uidpad,14px);box-sizing:border-box;line-height:var(--uidlh,1.2)}
 .rd-tools .bot{left:${TOOLBAR.margin}px;right:${TOOLBAR.margin}px;
   bottom:calc(env(safe-area-inset-bottom,0px) + ${TOOLBAR.bottomGap}px);
   border-radius:${TOOLBAR.bottomRadius}px;--rd-hide-shift:12px;padding:${TOOLBAR.bottomPad};
@@ -153,6 +153,8 @@ export function createToolbar(opts = {}) {
 
   const $ = (s) => wrap.querySelector(s);
   let hideTimer = 0;
+  let autoHideOn = true;
+  let showChapterOn = true;
   let holdOn = false;   // 面板打开期间不许自动隐藏
   let visible = false;
 
@@ -162,7 +164,7 @@ export function createToolbar(opts = {}) {
 
   function scheduleHide() {
     clearTimer();
-    if (!visible || holdOn) return;
+    if (!visible || holdOn || !autoHideOn) return;   // 自动隐藏开关的消费方
     hideTimer = setTimeout(function () { hideTimer = 0; hide(); }, TOOLBAR.autoHideMs);
   }
 
@@ -203,10 +205,24 @@ export function createToolbar(opts = {}) {
   /**
    * @param {{title?:string, chapter?:string, progress?:number}} s
    */
+  /** 工具栏自动隐藏开关（关＝不自动隐藏） */
+  function setAutoHide(on) {
+    autoHideOn = !!on;
+    if (!autoHideOn) clearTimer();
+    else if (visible) scheduleHide();
+  }
+
+  /** 顶栏章节名显示开关 */
+  function setShowChapter(on) {
+    showChapterOn = !!on;
+    const chap = $('.t-chap');
+    if (chap) { chap.style.display = showChapterOn ? '' : 'none'; chap.textContent = showChapterOn ? chap.textContent : ''; }
+  }
+
   function set(s) {
     if (!s) return;
     if (typeof s.title === 'string') $('#rdTitle').textContent = s.title;
-    if (typeof s.chapter === 'string') $('#rdChap').textContent = s.chapter;
+    if (typeof s.chapter === 'string') { const chap = $('#rdChap'); if (chap && showChapterOn) chap.textContent = s.chapter; }
     if (typeof s.progressText === 'string') {
       const pc = $('#rdPcount');
       if (pc) { pc.textContent = s.progressText; pc.style.display = s.progressText ? '' : 'none'; }
@@ -228,7 +244,7 @@ export function createToolbar(opts = {}) {
 
   return {
     el: wrap,
-    show, hide, toggle, bump, set, hold,
+    show, hide, toggle, bump, set, hold, setAutoHide, setShowChapter,
     get visible() { return visible; },
     scheduleHide
   };

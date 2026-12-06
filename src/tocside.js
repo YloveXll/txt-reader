@@ -78,6 +78,8 @@ function tocSideCss() {
 .rdtoc .ch.cur{background:var(--cur);color:var(--ink);font-weight:600}
 .rdtoc .badge{margin-left:4px;flex:none;font-size:9.5px;font-weight:600;color:var(--onaccent);
   background:var(--accent);border-radius:999px;padding:2px 7px;margin-top:1px}
+.rdtoc .skel{height:18px;border-radius:6px;margin:8px 2px;background:linear-gradient(90deg,rgba(120,95,50,.10),rgba(120,95,50,.04),rgba(120,95,50,.10));background-size:200% 100%;animation:skelShine 1.2s ease-in-out infinite}
+@keyframes skelShine{0%{background-position:0% 0}100%{background-position:200% 0}}
 .rdtoc .empty{font-size:12px;color:var(--muted);padding:10px 2px}
 /* 正文与栏一起让位（宽度过渡同曲线），顶栏/底栏随之重建居中 */
 body.toc-open #stage{left:var(--tocw,${TOCSIDE.minWidth}px)}
@@ -165,6 +167,12 @@ export function createTocSide(opts = {}) {
   function render() {
     const list = $('.list');
     list.textContent = '';
+    if (!state.chapters.length) {
+      // 骨架：book 尚未就绪时先出占位，数据到了 setData 会重画
+      list.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' +
+        '<div class="skel"></div><div class="skel"></div>';
+      return;
+    }
     $('.searchwrap').hidden = view !== 'se';
 
     if (view === 'se') {

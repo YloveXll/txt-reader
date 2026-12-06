@@ -16,23 +16,23 @@
   /* 目录侧栏主题调色板（值取自定版原型；目录样式只引用变量） */
   :root {
     --paper:#FBF7EC; --ink:#3B2F22; --body:#4A3D2B; --muted:#8A795C; --faint:#A08C66;
-    --row:rgba(120,95,50,.055); --rowhov:rgba(176,141,79,.14); --cur:rgba(176,141,79,.2);
+    --row:rgba(120,95,50,.055); --rowhov:color-mix(in srgb, var(--accent) 14%, transparent); --cur:color-mix(in srgb, var(--accent) 22%, transparent);
     --accent:#B08D4F; --track:rgba(120,95,50,.22); --searchbg:rgba(120,95,50,.08);
-    --tabon:rgba(176,141,79,.24); --onaccent:#FFFDF6;
+    --tabon:color-mix(in srgb, var(--accent) 26%, transparent); --onaccent:#FFFDF6;
   }
   /* 夜间主题的底色/纸面/字色由「主题 id + 内联变量」决定，这里只留侧栏用的辅助色，
      避免三套夜间主题被同一组固定值盖成一样 */
   body.night {
     --muted:#8E897D; --faint:#6E6A5F;
-    --row:rgba(255,255,255,.055); --rowhov:rgba(201,163,95,.16); --cur:rgba(201,163,95,.22);
+    --row:rgba(255,255,255,.055); --rowhov:color-mix(in srgb, var(--accent) 14%, transparent); --cur:color-mix(in srgb, var(--accent) 22%, transparent);
     --track:rgba(255,255,255,.18); --searchbg:rgba(255,255,255,.07);
-    --tabon:rgba(201,163,95,.26); --onaccent:#FFFDF6;
+    --tabon:color-mix(in srgb, var(--accent) 26%, transparent); --onaccent:#FFFDF6;
   }
   body.eye {
     --paper:#E4EFDB; --ink:#2C3A28; --body:#3A4A34; --muted:#71856A; --faint:#93A789;
-    --row:rgba(70,100,60,.07); --rowhov:rgba(106,143,95,.16); --cur:rgba(106,143,95,.22);
+    --row:rgba(70,100,60,.07); --rowhov:color-mix(in srgb, var(--accent) 14%, transparent); --cur:color-mix(in srgb, var(--accent) 22%, transparent);
     --accent:#5F7F52; --track:rgba(70,100,60,.25); --searchbg:rgba(70,100,60,.09);
-    --tabon:rgba(106,143,95,.25); --onaccent:#FFFDF6;
+    --tabon:color-mix(in srgb, var(--accent) 26%, transparent); --onaccent:#FFFDF6;
   }
   :root { --bg:#ffffff; --fg:#1f2933; --dim:#8b95a1; --line:#e3e8ee;
           --fs:19px; --lh:1.8; --ff:"Songti SC",SimSun,serif; --bar:rgba(255,255,255,.92); }
@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.4';
+const APP_VERSION = '0.13.5';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -547,7 +547,7 @@ function applyMargins() {
   const v = Math.max(16, Math.min(80, Number(cfg.marginVgap) || 44));
   r.setProperty("--rdpadside", s + "px");
   r.setProperty("--rdpadvgap", v + "px");
-  if (book) { const pos = reader.position(); reader.setLayout(pos.off); }
+  if (book) scheduleReflow();
 }
 
 function settingsHandlers() {
@@ -569,7 +569,14 @@ function settingsHandlers() {
     set: function (k, v) {
       if (k === "margins") {
         cfg.marginSide = v.side; cfg.marginVgap = v.vgap; cfg.marginPreset = v.preset;
-        applyMargins(); persistCfg(); return;
+        applyMargins();
+        persistCfg();
+        if (settingsPage && settingsPage.patch) {
+          settingsPage.patch("marginSide", v.side);
+          settingsPage.patch("marginVgap", v.vgap);
+          settingsPage.patch("marginPreset", v.preset);
+        }
+        return;
       }
       cfg[k] = v;
       if (k === "font") { applyCfg(); syncSampleVars(); }
@@ -599,9 +606,21 @@ function settingsHandlers() {
         if (book && pos) reader.setLayout(pos.off);
       }
       else if (k === "longPress" && reader.setLongPress) reader.setLongPress(v);
+      else if (k === "autoHide") { if (toolbar && toolbar.setAutoHide) toolbar.setAutoHide(v); }
+      else if (k === "showChapter") { if (toolbar && toolbar.setShowChapter) toolbar.setShowChapter(v); syncToolbar(); }
+      else if (k === "keepAwake") { wakeWanted = !!v; setWakeLabel(wakeWanted ? "已开启" : "未开启"); applyWake(); }
       else if (k === "progressMode") syncToolbar();
       else if (k === "density") { document.body.classList.toggle("ui-compact", v === "compact"); document.body.classList.toggle("ui-loose", v === "loose"); }
       else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
+      if (k === "density") {
+        const gap = v === "compact" ? 6 : v === "loose" ? 16 : 10;
+        const pad = v === "compact" ? 8 : v === "loose" ? 16 : 12;
+        const lh = v === "compact" ? 1.35 : v === "loose" ? 1.65 : 1.5;
+        document.documentElement.style.setProperty("--uidgap", gap + "px");
+        document.documentElement.style.setProperty("--uidpad", pad + "px");
+        document.documentElement.style.setProperty("--uidlh", String(lh));
+      }
+      if (settingsPage && settingsPage.patch) settingsPage.patch(k, v);   // 全字段同步，重画不回退旧值
       persistCfg();
     },
     applyTheme: function (id, customBg) {
@@ -662,6 +681,19 @@ function settingsHandlers() {
     }
   });
   return handlersSelf;
+}
+
+let reflowTimer = 0;
+/** 正文重排节流：拖动滑杆时最多每 180ms 重排一次 */
+function scheduleReflow() {
+  if (!book) return;
+  if (reflowTimer) clearTimeout(reflowTimer);
+  reflowTimer = setTimeout(function () {
+    reflowTimer = 0;
+    if (!book) return;
+    const pos = reader.position();
+    reader.setLayout(pos.off);
+  }, 180);
 }
 
 function syncSampleVars() {
@@ -1825,6 +1857,11 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   if (cfg.accent) document.documentElement.style.setProperty("--accent", cfg.accent);
   applyInkChoice();
   applyMargins();
+  if (toolbar) {
+    if (toolbar.setAutoHide) toolbar.setAutoHide(cfg.autoHide !== false);
+    if (toolbar.setShowChapter) toolbar.setShowChapter(cfg.showChapter !== false);
+  }
+  applyWake();
   if (reader.setColumnMode) reader.setColumnMode(cfg.column || "auto");
   if (reader.setLongPress) reader.setLongPress(cfg.longPress !== false);
   if (isWide() && cfg.tocOpen) { tocSide.open(false); setTocOpen(true); }
