@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.9';
+const APP_VERSION = '0.14.0';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -264,7 +264,8 @@ const cfg = {
   progressMode: 'page',
   tocOpen: false,
   // 整页设置（0.13.0）
-  themeId: "", customBg: "", accent: "#B08D4F",
+  themeId: "", dayThemeId: "", nightThemeId: "", autoTheme: true, dayStart: "07:00", nightStart: "19:00",
+  customBg: "", accent: "#B08D4F",
   inkMode: "auto", inkColor: "",
   autoTheme: true, dayStart: "07:00", nightStart: "19:00",
   uiFont: "sys", uiSize: "m",
@@ -552,6 +553,66 @@ function applyThemeChoice(themeId, customBg) {
   applyInkChoice();   // 手动选色优先于主题正文色
 }
 
+/** 当前是否处于「白天」时段（支持跨零点，例如 20:00 开始夜间、06:00 开始白天） */
+function isDayNow(now) {
+  const dayStart = (cfg.dayStart || "07:00");
+  const nightStart = (cfg.nightStart || "19:00");
+  const toMin = function (hhmm) {
+    const p = String(hhmm).split(":");
+    return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+  };
+  const d = now || new Date();
+  const cur = d.getHours() * 60 + d.getMinutes();
+  const a = toMin(dayStart), b = toMin(nightStart);
+  if (a === b) return true;
+  if (a < b) return cur >= a && cur < b;
+  return cur >= a || cur < b;   // 跨零点
+}
+
+/** 自动切换一次：只换主题，不动其他设置 */
+let autoHoldUntil = 0;   // 手动切过之后暂停到下一个时间边界
+
+function nextBoundary() {
+  const toMin = function (hhmm) {
+    const p = String(hhmm || "00:00").split(":");
+    return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+  };
+  const d = new Date();
+  const cur = d.getHours() * 60 + d.getMinutes();
+  const cands = [toMin(cfg.dayStart || "07:00"), toMin(cfg.nightStart || "19:00")]
+    .filter(function (m) { return m > cur; }).sort(function (a, b) { return a - b; });
+  return cands.length ? cands[0] : 24 * 60;
+}
+
+function autoThemeTick() {
+  if (!cfg.autoTheme) return;
+  const curMin = new Date().getHours() * 60 + new Date().getMinutes();
+  if (autoHoldUntil && curMin < autoHoldUntil) return;   // 手动切换的暂停期
+  autoHoldUntil = 0;
+  const day = isDayNow();
+  const target = day ? (cfg.dayThemeId || "warm") : (cfg.nightThemeId || "n-gray");
+  if (!target) return;
+  if (cfg.themeId === target) return;
+  cfg.themeId = target;
+  cfg.customBg = "";
+  applyThemeChoice(target, "");
+  applyInkChoice();
+  applyAccent(cfg.accent);
+  persistCfg();
+  if (settingsPage) settingsPage.setState(settingsState());
+}
+
+/** 每分钟 + 回到前台各检查一次 */
+function startAutoTheme() {
+  if (window.__autoThemeTimer) clearInterval(window.__autoThemeTimer);
+  window.__autoThemeTimer = setInterval(autoThemeTick, 60 * 1000);
+  setTimeout(autoThemeTick, 400);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) autoThemeTick();
+  });
+  window.addEventListener("focus", function () { autoThemeTick(); });
+}
+
 function applyInkChoice() {
   const r = document.body.style;   // 写 body：压过 body.night 的变量，手动选色在任何主题下都生效
   if (cfg.inkMode === "manual" && cfg.inkColor) r.setProperty("--body", cfg.inkColor);
@@ -672,6 +733,7 @@ function settingsHandlers() {
       else if (k === "showClock") { if (toolbar && toolbar.setClock) toolbar.setClock(v); }
       else if (k === "clock24") { if (toolbar && toolbar.setClock24) toolbar.setClock24(v); }
       else if (k === "showBattery") { if (toolbar && toolbar.setBattery) toolbar.setBattery(v); }
+      else if (k === "autoTheme" || k === "dayStart" || k === "nightStart") { autoHoldUntil = 0; autoThemeTick(); }
       else if (k === "density") applyDensity(v);
       else if (k === "densityGap") document.documentElement.style.setProperty("--uidgap", v + "px");
       if (settingsPage && settingsPage.patch) settingsPage.patch(k, v);   // 全字段同步，重画不回退旧值
@@ -679,6 +741,11 @@ function settingsHandlers() {
     },
     applyTheme: function (id, customBg) {
       cfg.themeId = id; cfg.customBg = customBg || "";
+      if (id) {
+        if (/^n-/.test(id)) cfg.nightThemeId = id;   // 夜间分组目标
+        else cfg.dayThemeId = id;                     // 白天分组目标
+        autoHoldUntil = nextBoundary();               // 手动切过：暂停到下一个时间边界
+      }
       applyThemeChoice(id, cfg.customBg);
       persistCfg();
     },
@@ -937,10 +1004,12 @@ function go(i, off) {
 }
 
 function scheduleSave() {
+  if (!book) return;
+  persist();                 // 翻页即写：位置体积极小，立即落盘
   if (saveTimer) return;
   saveTimer = setTimeout(function () {
     saveTimer = null;
-    persist();
+    persist();               // 500ms 后再合并一次，覆盖连续快速翻页
   }, 500);
 }
 
@@ -1913,6 +1982,7 @@ document.getElementById('btnCheckUpdate').addEventListener('click', function () 
   applyInkChoice();
   applyMargins();
   applyDensity(cfg.density);
+  startAutoTheme();
   if (toolbar) {
     if (toolbar.setClock) toolbar.setClock(cfg.showClock !== false);
     if (toolbar.setClock24) toolbar.setClock24(cfg.clock24 !== false);

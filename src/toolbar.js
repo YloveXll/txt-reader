@@ -85,9 +85,9 @@ export function toolbarCss() {
   margin:${TOOLBAR.progressMarks.margin};border-radius:2px;background:${TOOLBAR.track}}
 .rd-tools .prog .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;
   background:var(--accent);width:0%}
-.rd-tools .rdline{display:flex;align-items:center;gap:8px;margin:2px 2px 6px;
+.rd-tools .rdline{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:2px 10px 6px;
   font-size:11px;color:#8A7C63;font-variant-numeric:tabular-nums;min-height:14px}
-.rd-tools .rdline .pcount{margin-left:auto}
+.rd-tools .rdline .pcount{grid-column:2;justify-self:center}\n.rd-tools .rdline .rtime{grid-column:1;justify-self:start}\n.rd-tools .rdline .rbatt{grid-column:3;justify-self:end;margin-right:10px}
 .rd-tools .rdline .rtime,.rd-tools .rdline .rbatt{white-space:nowrap}
 .rd-tools .rdline .rbatt{display:inline-flex;align-items:center;gap:2px}
 .rd-tools .rdline .rbatt .bolt{font-size:10px}
