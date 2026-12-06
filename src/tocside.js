@@ -63,7 +63,7 @@ function tocSideCss() {
 .rdtoc .sbox input{flex:1;min-width:0;border:0;background:transparent;outline:none;
   font-size:12.5px;color:var(--ink);font-family:inherit}
 .rdtoc .sbox input::placeholder{color:var(--faint)}
-.rdtoc .list{flex:1;min-height:0;overflow-y:auto;padding-right:2px;overscroll-behavior:contain}
+.rdtoc .list{flex:1;min-height:0;overflow-y:scroll;padding-right:2px;overscroll-behavior:contain}
 .rdtoc .list::-webkit-scrollbar{width:4px}
 .rdtoc .list::-webkit-scrollbar-thumb{background:var(--track);border-radius:2px}
 .rdtoc .list::-webkit-scrollbar-track{background:transparent}
