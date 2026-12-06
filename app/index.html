@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.5';
+const APP_VERSION = '0.13.6';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -554,7 +554,7 @@ function settingsHandlers() {
   const handlersSelf = {};
   Object.assign(handlersSelf, {
     slider: function (doc, o) {
-      return createDroplet({
+      const d = createDroplet({
         doc: doc,
         value: (o.value - o.min) / ((o.max - o.min) || 1),
         onInput: function (ratio) {
@@ -564,7 +564,9 @@ function settingsHandlers() {
           v = Math.max(o.min, Math.min(o.max, Number(v.toFixed(2))));
           if (o.onInput) o.onInput(v);
         }
-      }).el;
+      });
+      d.el.__rdDrop = d;   // 供设置页联动（密度↔间距）
+      return d.el;
     },
     set: function (k, v) {
       if (k === "margins") {

@@ -406,6 +406,7 @@ export function createSettings(opts = {}) {
   doc.body.appendChild(root);
 
   const $ = (s) => root.querySelector(s);
+  let gapSliderRef = null;
   let openFlag = false;
   let current = state.category || 'type';
   let query = '';
@@ -870,18 +871,30 @@ export function createSettings(opts = {}) {
 
     box.appendChild(gtitle('界面密度'));
     const dc = card();
+    const gapRow = srow(doc, '组件间距', el(doc, 'span', 'sv', (state.densityGap || 10) + 'px'));
+    const gapSliderBox = el(doc, 'div');
     dc.appendChild(srow(doc, '密度', seg(doc, [['compact', '紧凑'], ['standard', '标准'], ['loose', '宽松']],
       state.density || 'standard', (v) => {
         state.density = v;
+        const gap = v === 'compact' ? 6 : v === 'loose' ? 16 : 10;
+        state.densityGap = gap;
+        gapRow.querySelector('.sv').textContent = gap + 'px';
+        if (gapSliderRef && gapSliderRef.set) gapSliderRef.set((gap - 4) / 10);
+        h.set('densityGap', gap);       // 两处控制永远一致
         h.set('density', v);
-        renderContent(false);
       })));
-    const gapRow = srow(doc, '组件间距', el(doc, 'span', 'sv', (state.densityGap || 8) + 'px'));
+
+    const gapTrack = h.slider(doc, {
+      min: 4, max: 14, value: state.densityGap || 10,
+      onInput: (v) => {
+        gapRow.querySelector('.sv').textContent = v + 'px';
+        state.densityGap = v;
+        h.set('densityGap', v);        // 拖滑杆即改实际间距，与预设口径一致
+      }
+    });
+    gapSliderRef = gapTrack.__rdDrop || null;
     dc.appendChild(gapRow);
-    dc.appendChild(h.slider(doc, {
-      min: 4, max: 14, value: state.densityGap || 8,
-      onInput: (v) => { gapRow.querySelector('.sv').textContent = v + 'px'; h.set('densityGap', v); }
-    }));
+    dc.appendChild(gapTrack);
     box.appendChild(dc);
   }
 

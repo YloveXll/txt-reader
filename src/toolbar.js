@@ -92,8 +92,8 @@ export function toolbarCss() {
   border-radius:50%;background:#FFFDF6;border:1.5px solid var(--accent);
   box-shadow:0 1px 3px rgba(90,70,30,.28);left:0%}
 /* 五入口 */
-.rd-tools .items{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--uidgap,0px)}
-.rd-tools .item{width:${TOOLBAR.itemW}px;display:flex;flex-direction:column;align-items:center;gap:3px;
+.rd-tools .items{display:flex;justify-content:center;align-items:flex-start;gap:var(--uidgap,10px)}
+.rd-tools .item{flex:0 0 auto;width:${TOOLBAR.itemW}px;display:flex;flex-direction:column;align-items:center;gap:3px;
   background:none;border:0;padding:2px 0;color:#5C4B32;
   font-size:${TOOLBAR.labelPx}px;line-height:1;-webkit-tap-highlight-color:transparent;
   transition:transform 120ms ease-out}
