@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.13.7';
+const APP_VERSION = '0.13.8';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -580,6 +580,19 @@ function applyMargins() {
 }
 
 /** 密度三档 → 间距/内边距/行高（启动与设置变更共用同一套映射） */
+/** keepAwake 开关的统一入口：开则申请 WakeLock，关则释放 */
+async function applyWake() {
+  try {
+    if (cfg.keepAwake) {
+      wakeWanted = true;
+      await acquireWake();
+    } else {
+      wakeWanted = false;
+      if (typeof releaseWake === "function") releaseWake();
+    }
+  } catch (e) { /* 静默：无 WakeLock 权限等环境问题不影响阅读 */ }
+}
+
 function applyDensity(v) {
   const mode = v || cfg.density || "standard";
   const gap = mode === "compact" ? 6 : mode === "loose" ? 16 : 10;
