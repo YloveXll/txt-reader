@@ -254,7 +254,7 @@ import { askConfirm, askText } from '../src/confirm.js';
 import { createSwitch } from '../src/switch.js';
 import { createDroplet } from '../src/slider.js';
 
-const APP_VERSION = '0.14.0';
+const APP_VERSION = '0.14.1';
 
 const cfg = {
   fs: 17, lh: 1.9, font: 'song', theme: 'day',
@@ -570,7 +570,21 @@ function isDayNow(now) {
 }
 
 /** 自动切换一次：只换主题，不动其他设置 */
-let autoHoldUntil = 0;   // 手动切过之后暂停到下一个时间边界
+let autoHoldUntil = 0;   // 手动切过之后暂停到下一个时间边界（绝对时间戳 ms）
+
+function nextBoundaryMs() {
+  const toMin = function (hhmm) {
+    const p = String(hhmm || "00:00").split(":");
+    return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+  };
+  const now = Date.now();
+  const d = new Date();
+  const cur = d.getHours() * 60 + d.getMinutes();
+  const cands = [toMin(cfg.dayStart || "07:00"), toMin(cfg.nightStart || "19:00")]
+    .filter(function (m) { return m > cur; }).sort(function (a, b) { return a - b; });
+  const targetMin = cands.length ? cands[0] : (24 * 60 + Math.min(toMin(cfg.dayStart || "07:00"), toMin(cfg.nightStart || "19:00")));
+  return (targetMin - cur) * 60 * 1000 - d.getSeconds() * 1000 - d.getMilliseconds();
+}
 
 function nextBoundary() {
   const toMin = function (hhmm) {
@@ -586,8 +600,7 @@ function nextBoundary() {
 
 function autoThemeTick() {
   if (!cfg.autoTheme) return;
-  const curMin = new Date().getHours() * 60 + new Date().getMinutes();
-  if (autoHoldUntil && curMin < autoHoldUntil) return;   // 手动切换的暂停期
+  if (autoHoldUntil && Date.now() < autoHoldUntil) return;   // 手动切换的暂停期（绝对时间戳）
   autoHoldUntil = 0;
   const day = isDayNow();
   const target = day ? (cfg.dayThemeId || "warm") : (cfg.nightThemeId || "n-gray");
@@ -744,7 +757,7 @@ function settingsHandlers() {
       if (id) {
         if (/^n-/.test(id)) cfg.nightThemeId = id;   // 夜间分组目标
         else cfg.dayThemeId = id;                     // 白天分组目标
-        autoHoldUntil = nextBoundary();               // 手动切过：暂停到下一个时间边界
+        autoHoldUntil = Date.now() + nextBoundaryMs();   // 手动切过：暂停到下一个时间边界（ms 时间戳）
       }
       applyThemeChoice(id, cfg.customBg);
       persistCfg();
